@@ -18,6 +18,7 @@ package de.dreier.mytargets.features.detection
 import de.dreier.mytargets.detection.DetectionFailure
 import de.dreier.mytargets.detection.DetectionResult
 import de.dreier.mytargets.detection.SelectionReason
+import de.dreier.mytargets.detection.registration.FaceCandidate
 import de.dreier.mytargets.shared.models.db.Shot
 
 /** What the input tells the user after a scan (app integration 8b, Meldungen). */
@@ -29,6 +30,8 @@ sealed class ScanMessage {
     data object NoArrows : ScanMessage()
     data object FaceNotFound : ScanMessage()
     data object FaceMismatch : ScanMessage()
+    /** Several faces and none clearly meant: the user taps one (face-choice design). */
+    data class ChooseFace(val candidates: List<FaceCandidate>) : ScanMessage()
     data object PhotoUnreadable : ScanMessage()
     data class Failed(val cause: Throwable) : ScanMessage()
     /** Cannot happen, the menu item is hidden; logged, not shown. */
@@ -60,7 +63,10 @@ object ScanApplication {
     private fun applyDetected(result: DetectionResult, current: List<Shot>, zoneAt: (Float, Float) -> Int): ScanReport {
         when (result.failure) {
             DetectionFailure.FACE_NOT_FOUND -> return ScanReport(null, ScanMessage.FaceNotFound)
-            DetectionFailure.FACE_MISMATCH -> return ScanReport(null, ScanMessage.FaceMismatch)
+            DetectionFailure.FACE_MISMATCH -> return ScanReport(
+                null,
+                if (result.faceCandidates.isEmpty()) ScanMessage.FaceMismatch else ScanMessage.ChooseFace(result.faceCandidates)
+            )
             null -> Unit
         }
         // "No arrows" is no reason of its own: FEWER_THAN_EXPECTED with an empty list.

@@ -21,6 +21,8 @@ import de.dreier.mytargets.detection.DetectionFailure
 import de.dreier.mytargets.detection.DetectionResult
 import de.dreier.mytargets.detection.SelectionReason
 import de.dreier.mytargets.detection.geometry.Mat3
+import de.dreier.mytargets.detection.geometry.Vec2
+import de.dreier.mytargets.detection.registration.FaceCandidate
 import de.dreier.mytargets.detection.registration.Roll
 import de.dreier.mytargets.shared.models.db.Shot
 import org.junit.Test
@@ -118,6 +120,16 @@ class ScanApplicationTest {
 
         assertEquals(ScanReport(null, ScanMessage.FaceNotFound), notFound)
         assertEquals(ScanReport(null, ScanMessage.FaceMismatch), mismatch)
+    }
+
+    @Test
+    fun aMismatchWithCandidatesAsksForTheFace() {
+        val candidates = listOf(FaceCandidate(Vec2(0.3, 0.5), 0.05), FaceCandidate(Vec2(0.7, 0.5), 0.05))
+        val failed = DetectionResult.failed(DetectionFailure.FACE_MISMATCH, candidates)
+
+        val report = ScanApplication.apply(ScanOutcome.Detected(failed, "m"), current(), zoneAt)
+
+        assertEquals(ScanReport(null, ScanMessage.ChooseFace(candidates)), report)
     }
 
     @Test

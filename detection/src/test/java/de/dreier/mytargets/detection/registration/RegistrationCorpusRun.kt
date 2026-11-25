@@ -16,10 +16,11 @@
 package de.dreier.mytargets.detection.registration
 
 import com.google.common.truth.Truth.assertWithMessage
-import de.dreier.mytargets.detection.DetectionFailure
 import de.dreier.mytargets.detection.FaceLayout
 import de.dreier.mytargets.detection.corpus.CorpusEntry
 import de.dreier.mytargets.detection.corpus.CorpusLoader
+import de.dreier.mytargets.detection.geometry.Mat3
+import de.dreier.mytargets.detection.geometry.Vec2
 import de.dreier.mytargets.detection.metrics.Homography
 import de.dreier.mytargets.detection.metrics.RegistrationError
 import de.dreier.mytargets.detection.metrics.RegistrationReport
@@ -28,14 +29,17 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.opencv.core.Mat
 import org.opencv.imgcodecs.Imgcodecs
 import java.io.File
 
 /**
  * Registers every photograph of the corpus and writes the report and the stage
  * images (registration design, "Korpuslauf, Bericht und Debug-Bilder"). It
- * measures and does not judge: the only hard check is that the photograph
- * with three faces is a mismatch, which the Haupt-Spec requires.
+ * measures and judges only the face choice (face-choice design, "Tests"):
+ * (a) a face chosen among several counted discs is never another one than the
+ * reference's; (b) every photograph left open registers when the reference
+ * centre is given as the hint; (c) the open ones are listed in the report.
  */
 class RegistrationCorpusRun {
 
@@ -70,7 +74,10 @@ class RegistrationCorpusRun {
         imagesDir.mkdirs()
 
         val rows = ArrayList<RegistrationRow>()
-        val outcomes = HashMap<String, RegistrationOutcome>()
+        val wrongChoices = ArrayList<String>()
+        val chosen = ArrayList<String>()
+        val open = ArrayList<String>()
+        val hintFailures = ArrayList<String>()
         for (entry in entries) {
             val file = CorpusPhotos.imageFileOf(root, entry.imageName, files[entry.imageName].orEmpty())
             val image = Imgcodecs.imread(file.absolutePath)
@@ -79,36 +86,77 @@ class RegistrationCorpusRun {
                 CorpusPhotos.checkDecodedSize(entry, image)
                 val folder = File(imagesDir, file.nameWithoutExtension).apply { mkdirs() }
                 val outcome = registrar.register(image, request, PngDebugSink(folder))
-                outcomes[entry.imageName] = outcome
                 val reference = referenceFor(entry)
                 if (outcome is RegistrationOutcome.Registered && reference != null) {
                     CorpusPhotos.writeRectified(
                         image, outcome.imageToTarget, reference, entry.imageName, File(folder, "4-entzerrt.png")
                     )
                 }
-                rows += rowFor(entry, outcome, reference, image.cols(), image.rows())
+                val row = rowFor(entry, outcome, reference, image.cols(), image.rows())
+                rows += row
+                if (outcome is RegistrationOutcome.Registered && outcome.chosenAmong > 1) {
+                    val max = row.error?.max
+                    chosen += "${entry.imageName} (${outcome.chosenAmong} discs, error max ${max ?: "-"})"
+                    if (reference != null && (max == null || max >= MAX_CHOSEN_ERROR)) {
+                        wrongChoices += "${entry.imageName}: chosen among ${outcome.chosenAmong}, error max $max"
+                    }
+                }
+                if (outcome is RegistrationOutcome.Failed && outcome.candidates.isNotEmpty()) {
+                    open += "${entry.imageName} (${outcome.candidates.size} discs)"
+                    if (reference != null) {
+                        hintedError(image, reference)?.let { hintFailures += "${entry.imageName}: $it" }
+                    }
+                }
             } finally {
                 image.release()
             }
         }
 
         val report = File(reportDir, "registration.md")
-        report.writeText(RegistrationReport.render(rows, "Registration against the corpus"))
+        report.writeText(
+            RegistrationReport.render(rows, "Registration against the corpus") +
+                "\n## Face chosen among several discs\n\n${chosen.size} photographs" +
+                chosen.joinToString("") { "\n- $it" } +
+                "\n\n## Open face choice\n\n${open.size} photographs ask which face is meant" +
+                open.joinToString("") { "\n- $it" } + "\n"
+        )
         println("Registration report: ${report.absolutePath}")
+        println("Face chosen among several discs: ${chosen.size}: $chosen")
+        println("Open face choice: ${open.size}: $open")
 
         // Checked after writing, so a failing run still leaves its report.
-        val multiple = outcomes[MULTIPLE_TARGETS] as? RegistrationOutcome.Failed
-        assertWithMessage("$MULTIPLE_TARGETS shows three faces and must be a mismatch")
-            .that(multiple?.failure).isEqualTo(DetectionFailure.FACE_MISMATCH)
+        assertWithMessage("a face chosen among several discs must be the reference's")
+            .that(wrongChoices).isEmpty()
+        assertWithMessage("an open choice must register with the reference centre as the hint")
+            .that(hintFailures).isEmpty()
+    }
+
+    /**
+     * Registers [image] again with the reference's centre as the hint, as a tap
+     * would give it. Null when that registers within [MAX_HINTED_ERROR]; else why not.
+     */
+    private fun hintedError(image: Mat, reference: List<Double>): String? {
+        val toTarget = Mat3.of(*reference.toDoubleArray())
+        val centre = toTarget.inverse()?.mapPoint(Vec2(0.0, 0.0)) ?: return "the reference centre maps to infinity"
+        val hint = Vec2(centre.x / image.cols(), centre.y / image.rows())
+        val hinted = RegistrationRequest(request.layout, request.transitions, faceHint = hint)
+        return when (val outcome = registrar.register(image, hinted)) {
+            is RegistrationOutcome.Failed -> "with the hint ${outcome.failure}: ${outcome.detail}"
+            is RegistrationOutcome.Registered -> {
+                val max = RegistrationError.betweenUpToRoll(
+                    reference, CorpusPhotos.values(outcome.imageToTarget), image.cols(), image.rows()
+                )?.max
+                if (max != null && max <= MAX_HINTED_ERROR) null else "with the hint error max $max"
+            }
+        }
     }
 
     /**
      * The reference in WAFull units. WA6Ring references are stored in WA6Ring
      * units, whose radius 1.0 lies at 0.6 of the full face. The photograph
-     * with three faces gets no error value: a mismatch is its correct result.
+     * with three faces has the middle one as its reference.
      */
     private fun referenceFor(entry: CorpusEntry): List<Double>? {
-        if (entry.imageName == MULTIPLE_TARGETS) return null
         val reference = entry.registration?.imageToTarget ?: return null
         return if (entry.target?.model == WA6RING) {
             Homography.scaleTarget(reference, WA6RING_IN_WAFULL_UNITS)
@@ -143,7 +191,9 @@ class RegistrationCorpusRun {
     }
 
     private companion object {
-        const val MULTIPLE_TARGETS = "a6_x99999_multiple_targets.jpg"
+        /** Spot radii: far below the distance to any neighbouring face. */
+        const val MAX_CHOSEN_ERROR = 0.05
+        const val MAX_HINTED_ERROR = 0.02
         const val WA6RING = "WA6Ring"
         const val WA6RING_IN_WAFULL_UNITS = 0.6
     }

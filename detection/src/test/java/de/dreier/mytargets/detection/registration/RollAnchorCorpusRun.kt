@@ -269,7 +269,14 @@ class RollAnchorCorpusRun {
          * spreads stay at 5.1 and 4.6 degrees. 18 of the new views are not
          * registered: on 13 of 11.11. clean faces lie on the floor in frame
          * and the registration reports FACE_MISMATCH instead of choosing.
+         *
+         * Set again on 2026-11-25 after the registration learned to choose the
+         * most central face (face-choice design): 16 more hall views register,
+         * each on the face of its clicked truth, 254 views in 96 ends, 232
+         * anchored; the spreads stay at 5.1 and 4.6 degrees. Still not
+         * registered among views with tips: the three 3-spot views of 29.9. and
+         * 2026-09-29_bedeckt_leicht-schraeg_09, which ask the user instead.
          */
-        val PINS = RollPins(views = 238, anchored = 216)
+        val PINS = RollPins(views = 254, anchored = 232)
     }
 }

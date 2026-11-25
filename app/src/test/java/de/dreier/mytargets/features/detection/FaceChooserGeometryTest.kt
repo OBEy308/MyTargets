@@ -16,6 +16,7 @@
 package de.dreier.mytargets.features.detection
 
 import de.dreier.mytargets.detection.geometry.Vec2
+import de.dreier.mytargets.detection.registration.FaceCandidate
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -52,5 +53,39 @@ class FaceChooserGeometryTest {
         val tap = assertNotNull(FaceChooserGeometry.relativeTap(1000.0, 218.75 + 562.5, 1600, 900, 1000, 1000))
 
         assertEquals(Vec2(1.0, 1.0), tap)
+    }
+
+    // 1000 x 1000 photo in a 1000 x 1000 view: one view pixel is one photo pixel.
+    private val left = FaceCandidate(Vec2(0.3, 0.5), 0.02)
+    private val right = FaceCandidate(Vec2(0.7, 0.5), 0.02)
+
+    @Test
+    fun aTapOnTheDrawnCircleGivesTheCandidatesCentre() {
+        // Radius 20 px, drawn at 1.15 r + stroke 10 = 33 px; the stroke reaches to 38 px, about 1.9 r.
+        val radius = FaceChooserGeometry.circleRadius(left, 1000.0, 10.0)
+        val hint = FaceChooserGeometry.hint(300.0 + radius + 4.0, 500.0, 1000, 1000, 1000, 1000, listOf(left, right), 10.0)
+
+        assertEquals(left.centre, hint)
+    }
+
+    @Test
+    fun aTapOutsideEveryCircleGoesThroughAsItIs() {
+        val hint = assertNotNull(FaceChooserGeometry.hint(500.0, 200.0, 1000, 1000, 1000, 1000, listOf(left, right), 10.0))
+
+        assertEquals(0.5, hint.x, 1e-9)
+        assertEquals(0.2, hint.y, 1e-9)
+    }
+
+    @Test
+    fun overlappingCirclesGiveTheNearerCentre() {
+        val a = FaceCandidate(Vec2(0.48, 0.5), 0.02)
+        val b = FaceCandidate(Vec2(0.52, 0.5), 0.02)
+
+        assertEquals(b.centre, FaceChooserGeometry.hint(505.0, 500.0, 1000, 1000, 1000, 1000, listOf(a, b), 10.0))
+    }
+
+    @Test
+    fun aTapOnTheBarsIsStillNoTap() {
+        assertNull(FaceChooserGeometry.hint(100.0, 500.0, 900, 1600, 1000, 1000, listOf(left), 10.0))
     }
 }

@@ -16,6 +16,8 @@
 package de.dreier.mytargets.features.detection
 
 import de.dreier.mytargets.detection.geometry.Vec2
+import de.dreier.mytargets.detection.registration.FaceCandidate
+import kotlin.math.hypot
 import kotlin.math.min
 
 /** Where the face chooser draws the photo, and what a tap means; pure, so it is tested on the JVM. */
@@ -39,4 +41,39 @@ object FaceChooserGeometry {
         val y = (tapY - f.top) / f.height
         return if (x in 0.0..1.0 && y in 0.0..1.0) Vec2(x, y) else null
     }
+
+    /** The drawn circle's radius in view pixels: a margin around the gold so it stays visible. */
+    fun circleRadius(candidate: FaceCandidate, fittedWidth: Double, strokePx: Double): Double =
+        CIRCLE_MARGIN * candidate.radius * fittedWidth + strokePx
+
+    /**
+     * What a tap means (face-choice design, "Die Auswahl"): inside a drawn
+     * circle, up to the outer edge of its stroke, that candidate's centre, the
+     * nearest one where circles overlap; elsewhere on the photo the tap itself,
+     * since a face the count left out may lie there; on the bars nothing.
+     */
+    fun hint(
+        tapX: Double,
+        tapY: Double,
+        photoW: Int,
+        photoH: Int,
+        viewW: Int,
+        viewH: Int,
+        candidates: List<FaceCandidate>,
+        strokePx: Double
+    ): Vec2? {
+        val tap = relativeTap(tapX, tapY, photoW, photoH, viewW, viewH) ?: return null
+        val f = fitted(photoW, photoH, viewW, viewH)
+        fun distancePx(c: FaceCandidate) = hypot(
+            (c.centre.x - tap.x) * f.width,
+            (c.centre.y - tap.y) * f.height
+        )
+        return candidates
+            .filter { distancePx(it) <= circleRadius(it, f.width, strokePx) + strokePx / 2 }
+            .minByOrNull { distancePx(it) }
+            ?.centre
+            ?: tap
+    }
+
+    private const val CIRCLE_MARGIN = 1.15
 }

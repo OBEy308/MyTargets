@@ -29,8 +29,8 @@ import de.dreier.mytargets.detection.registration.FaceCandidate
 
 /**
  * The photo fitted into the view with a circle around each candidate disc
- * (face-choice design, "Die Auswahl"). Any tap on the photo is passed on
- * relative to it, inside a circle or not; a tap on the bars does nothing.
+ * (face-choice design, "Die Auswahl"). A tap in a circle chooses that
+ * candidate; elsewhere on the photo it passes on as it is; on the bars nothing.
  */
 @SuppressLint("ViewConstructor")
 class FaceChooserView(
@@ -66,8 +66,7 @@ class FaceChooserView(
             canvas.drawCircle(
                 (fitted.left + c.centre.x * fitted.width).toFloat(),
                 (fitted.top + c.centre.y * fitted.height).toFloat(),
-                // The radius is relative to the photo's width; a little margin keeps the gold visible.
-                (1.15 * c.radius * fitted.width).toFloat() + circle.strokeWidth,
+                FaceChooserGeometry.circleRadius(c, fitted.width, circle.strokeWidth.toDouble()).toFloat(),
                 circle
             )
         }
@@ -76,8 +75,9 @@ class FaceChooserView(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_UP) {
-            FaceChooserGeometry.relativeTap(
-                event.x.toDouble(), event.y.toDouble(), photo.width, photo.height, width, height
+            FaceChooserGeometry.hint(
+                event.x.toDouble(), event.y.toDouble(), photo.width, photo.height, width, height,
+                candidates, circle.strokeWidth.toDouble()
             )?.let(onTap)
         }
         return true

@@ -17,6 +17,7 @@ package de.dreier.mytargets.features.detection
 
 import android.content.Context
 import de.dreier.mytargets.detection.DetectionRequests
+import de.dreier.mytargets.detection.geometry.Vec2
 import de.dreier.mytargets.shared.models.Target
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -37,15 +38,17 @@ import java.io.File
  */
 class EndPhotoScanner internal constructor(private val holder: DetectorHolder<LoadedDetector>) {
 
-    suspend fun scan(photo: File, target: Target, shotsPerEnd: Int): ScanOutcome = withContext(Dispatchers.Default) {
-        require(shotsPerEnd > 0) { "an end has at least one shot, got $shotsPerEnd" }
-        if (!ScanSupport.supports(target)) return@withContext ScanOutcome.Unsupported
-        holder.withLoaded(onLoadFailure = { ScanOutcome.ModelUnavailable(it) }) { loaded ->
-            scanWith(loaded, photo, shotsPerEnd)
+    /** @param faceHint the face the user chose, relative to the photo; null for the first scan */
+    suspend fun scan(photo: File, target: Target, shotsPerEnd: Int, faceHint: Vec2? = null): ScanOutcome =
+        withContext(Dispatchers.Default) {
+            require(shotsPerEnd > 0) { "an end has at least one shot, got $shotsPerEnd" }
+            if (!ScanSupport.supports(target)) return@withContext ScanOutcome.Unsupported
+            holder.withLoaded(onLoadFailure = { ScanOutcome.ModelUnavailable(it) }) { loaded ->
+                scanWith(loaded, photo, shotsPerEnd, faceHint)
+            }
         }
-    }
 
-    private suspend fun scanWith(loaded: LoadedDetector, photo: File, shotsPerEnd: Int): ScanOutcome {
+    private suspend fun scanWith(loaded: LoadedDetector, photo: File, shotsPerEnd: Int, faceHint: Vec2?): ScanOutcome {
         val decoded = try {
             PhotoInput.read(photo)
         } catch (e: PhotoUnreadableException) {
@@ -59,7 +62,7 @@ class EndPhotoScanner internal constructor(private val holder: DetectorHolder<Lo
         }
         return try {
             currentCoroutineContext().ensureActive()
-            val result = loaded.detector.detect(decoded.image, DetectionRequests.waFull(shotsPerEnd, decoded.intrinsics))
+            val result = loaded.detector.detect(decoded.image, DetectionRequests.waFull(shotsPerEnd, decoded.intrinsics, faceHint))
             ScanOutcome.Detected(result, loaded.modelName)
         } catch (e: CancellationException) {
             // A cancelled scan is the caller's doing, not a failed detection.

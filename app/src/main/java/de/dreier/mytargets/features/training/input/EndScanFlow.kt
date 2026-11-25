@@ -96,6 +96,9 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     private var undo: Undo? = null
     /** The last message with an action (Undo or Retake); both belong to the end on screen. */
     private var actionBar: Snackbar? = null
+    private val chooser = FaceChooser(activity)
+    /** The face chooser is on screen for [pending]. */
+    private var choosing = false
 
     fun restore(savedInstanceState: Bundle?) {
         pending = PendingScan.fromBundle(savedInstanceState?.getBundle(KEY_PENDING_SCAN))
@@ -184,12 +187,17 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     fun resume() {
         val p = pending ?: return
         val path = p.originalPath ?: return
-        if (current != null || host.loadedData == null) return
+        if (current != null || choosing || host.loadedData == null) return
         val original = File(path)
         if (!original.exists()) {
             // A run finished after this state was saved (e.g. home during the scan, then process death).
             Timber.i("Pending scan of end ${p.endId} has no photo any more, dropping it")
             pending = null
+            return
+        }
+        if (p.candidates != null) {
+            // The face choice was open when the activity went away: ask again, no new scan.
+            chooseFace(p, original)
             return
         }
         val dialog = MaterialDialog.Builder(activity)
@@ -214,6 +222,9 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     override fun onDestroy(owner: LifecycleOwner) {
         // The job dies with the activity; its dialog must not leak the window.
         current?.dialog?.dismiss()
+        // Without an answer: the pending scan brings the choice back.
+        chooser.dismiss()
+        choosing = false
     }
 
     private fun cancelByUser() {
@@ -228,6 +239,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
 
     private suspend fun execute(start: PendingScan, original: File, run: Run) {
         var done = false
+        var choice: PendingScan? = null
         try {
             var p = start
             if (p.storedImageName == null) {
@@ -245,7 +257,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                 return
             }
             val round = d.currentRound.round
-            val outcome = EndPhotoScanner.get(activity).scan(original, round.target, round.shotsPerEnd)
+            val outcome = EndPhotoScanner.get(activity).scan(original, round.target, round.shotsPerEnd, p.faceHint)
             // The end on screen may have changed while the scan ran.
             val now = host.loadedData
             if (now == null || now.currentEnd.end.id != p.endId) {
@@ -254,6 +266,16 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                 return
             }
             val report = ScanApplication.apply(outcome, now.currentEnd.shots, host::zoneAt)
+            val message = report.message
+            if (message is ScanMessage.ChooseFace) {
+                // Not done: the original stays for the second scan (face-choice design).
+                val open = p.copy(candidates = message.candidates, faceHint = null)
+                if (pending?.originalPath == p.originalPath) {
+                    pending = open
+                    choice = open
+                }
+                return
+            }
             report.shots?.let { enter(it, p.endId) }
             show(report.message, round.target.name)
             done = true
@@ -265,7 +287,32 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
             // Otherwise the activity is going away: the saved pending scan starts the run again.
             run.dialog.dismiss()
             if (current === run) current = null
+            val open = choice
+            if (open != null && !run.cancelledByUser && pending === open) chooseFace(open, original)
         }
+    }
+
+    /** Shows the face chooser for [p]; a tap scans again with that hint, Abbrechen ends like a mismatch. */
+    private fun chooseFace(p: PendingScan, original: File) {
+        val candidates = p.candidates ?: return
+        choosing = true
+        chooser.show(
+            original, candidates,
+            onChosen = { tap ->
+                choosing = false
+                val now = pending
+                if (now != null && now.originalPath == p.originalPath) {
+                    pending = now.copy(candidates = null, faceHint = tap)
+                    resume()
+                }
+            },
+            onCancel = {
+                choosing = false
+                if (pending?.originalPath == p.originalPath) pending = null
+                original.delete()
+                show(ScanMessage.FaceMismatch, host.loadedData?.currentRound?.round?.target?.name ?: "")
+            }
+        )
     }
 
     /**
@@ -362,6 +409,8 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
             ScanMessage.NoArrows -> activity.getString(R.string.scan_no_arrows) to Action.RETAKE
             ScanMessage.FaceNotFound -> activity.getString(R.string.scan_face_not_found) to Action.RETAKE
             ScanMessage.FaceMismatch -> activity.getString(R.string.scan_face_mismatch, targetName) to null
+            // Handled by the face chooser in execute, never shown as a message.
+            is ScanMessage.ChooseFace -> return
             ScanMessage.PhotoUnreadable -> activity.getString(R.string.scan_photo_unreadable) to null
             is ScanMessage.Failed -> {
                 Timber.e(message.cause, "The scan failed")

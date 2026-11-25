@@ -46,23 +46,7 @@ object EndPhotoStore {
     /** @return the file name in [dir] */
     @Throws(IOException::class)
     fun store(original: File, dir: File): String {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(original.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("not a decodable image: $original")
-        val orientation = ExifInterface(original.path)
-            .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-        val quarterTurn = orientation in QUARTER_TURNS
-        val plan = EndPhotoSize.plan(
-            if (quarterTurn) bounds.outHeight else bounds.outWidth,
-            if (quarterTurn) bounds.outWidth else bounds.outHeight
-        )
-        val decoded = BitmapFactory.decodeFile(original.path, BitmapFactory.Options().apply { inSampleSize = plan.inSampleSize })
-            ?: throw IOException("could not decode $original")
-        val upright = try {
-            render(decoded, orientation, plan)
-        } finally {
-            decoded.recycle()
-        }
+        val upright = upright(original, EndPhotoSize.LONG_EDGE)
         val file = File(dir, nameFor(original))
         try {
             FileOutputStream(file).use { out ->
@@ -75,6 +59,32 @@ object EndPhotoStore {
             upright.recycle()
         }
         return file.name
+    }
+
+    /**
+     * The photo with its EXIF orientation turned into the pixels, long edge at
+     * most [maxLongEdge]; the caller recycles it. The face chooser shows it.
+     */
+    @Throws(IOException::class)
+    fun upright(original: File, maxLongEdge: Int): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(original.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("not a decodable image: $original")
+        val orientation = ExifInterface(original.path)
+            .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        val quarterTurn = orientation in QUARTER_TURNS
+        val plan = EndPhotoSize.plan(
+            if (quarterTurn) bounds.outHeight else bounds.outWidth,
+            if (quarterTurn) bounds.outWidth else bounds.outHeight,
+            maxLongEdge
+        )
+        val decoded = BitmapFactory.decodeFile(original.path, BitmapFactory.Options().apply { inSampleSize = plan.inSampleSize })
+            ?: throw IOException("could not decode $original")
+        return try {
+            render(decoded, orientation, plan)
+        } finally {
+            decoded.recycle()
+        }
     }
 
     private val QUARTER_TURNS = setOf(

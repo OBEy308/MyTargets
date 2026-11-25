@@ -386,6 +386,7 @@
     <string name="scan_no_arrows">Keine Pfeile erkannt</string>
     <string name="scan_face_not_found">Auflage nicht gefunden</string>
     <string name="scan_face_mismatch">Foto passt nicht zur Auflage %s</string>
+    <string name="scan_choose_face">Mehrere Auflagen im Bild – tippe die gemeinte an.</string>
     <string name="scan_photo_unreadable">Foto konnte nicht gelesen werden</string>
     <string name="scan_failed">Erkennung fehlgeschlagen</string>
     <string name="scan_other_end">Foto an Passe %d abgelegt, nicht eingetragen</string>

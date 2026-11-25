@@ -422,6 +422,7 @@
     <string name="scan_no_arrows">No arrows detected</string>
     <string name="scan_face_not_found">Target face not found</string>
     <string name="scan_face_mismatch">The photo does not match the target face %s</string>
+    <string name="scan_choose_face">Several target faces in the photo – tap the one you mean.</string>
     <string name="scan_photo_unreadable">The photo could not be read</string>
     <string name="scan_failed">Detection failed</string>
     <string name="scan_other_end">Photo attached to end %d, not entered</string>

@@ -1,0 +1,96 @@
+/*
+ * Copyright (C) 2026 MyTargets contributors
+ *
+ * This file is part of MyTargets.
+ *
+ * MyTargets is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2
+ * as published by the Free Software Foundation.
+ *
+ * MyTargets is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+
+package de.dreier.mytargets.detection.registration
+
+import com.google.common.truth.Truth.assertThat
+import de.dreier.mytargets.detection.geometry.Vec2
+import org.junit.Test
+
+/** The face choice rule on a 900 x 1600 working image; half the diagonal is 917.9 px. */
+class FaceChoiceTest {
+
+    private val width = 900
+    private val height = 1600
+    private val halfDiagonal = Math.hypot(450.0, 800.0)
+
+    private fun disc(x: Double, y: Double, r: Double) = Disc(Vec2(x, y), r, 72)
+
+    private fun chosen(choice: FaceChoice.Choice): Disc {
+        assertThat(choice).isInstanceOf(FaceChoice.Choice.Chosen::class.java)
+        return (choice as FaceChoice.Choice.Chosen).disc
+    }
+
+    @Test
+    fun aClearlyCentralDiscIsChosen() {
+        val a = disc(450.0, 800.0, 40.0)
+        val b = disc(100.0, 1500.0, 60.0)
+        assertThat(chosen(FaceChoice.choose(listOf(b, a), width, height))).isSameInstanceAs(a)
+    }
+
+    @Test
+    fun twoDiscsAlmostAsCentralAreOpen() {
+        val choice = FaceChoice.choose(
+            listOf(disc(450.0, 700.0, 40.0), disc(300.0, 900.0, 35.0)), width, height
+        )
+        assertThat(choice).isEqualTo(FaceChoice.Choice.Open)
+    }
+
+    @Test
+    fun aLeadJustOverTheLimitIsChosen() {
+        val a = disc(450.0, 800.0, 40.0)
+        val b = disc(450.0, 800.0 + 0.171 * halfDiagonal, 40.0)
+        assertThat(chosen(FaceChoice.choose(listOf(b, a), width, height))).isSameInstanceAs(a)
+    }
+
+    @Test
+    fun aLeadJustUnderTheLimitIsOpen() {
+        val a = disc(450.0, 800.0, 40.0)
+        val b = disc(450.0, 800.0 + 0.169 * halfDiagonal, 40.0)
+        assertThat(FaceChoice.choose(listOf(b, a), width, height)).isEqualTo(FaceChoice.Choice.Open)
+    }
+
+    @Test
+    fun aCentralDiscThatSticksOutIsOpen() {
+        // A: centre 0.458, its centre 30 px from the left edge at radius 42; B: centre 0.901.
+        val a = disc(30.0, 800.0, 42.0)
+        val b = disc(890.0, 100.0, 40.0)
+        assertThat(FaceChoice.sticksOut(a, width, height)).isTrue()
+        assertThat(FaceChoice.choose(listOf(a, b), width, height)).isEqualTo(FaceChoice.Choice.Open)
+    }
+
+    @Test
+    fun theLargestDiscDoesNotWinByItsSize() {
+        // 11.11.: the face on the floor is nearer the camera and larger.
+        val meant = disc(494.0, 750.0, 39.5)
+        val floor = disc(115.0, 1518.0, 65.5)
+        assertThat(chosen(FaceChoice.choose(listOf(floor, meant), width, height))).isSameInstanceAs(meant)
+    }
+
+    @Test
+    fun aHintInsideOneAndAHalfRadiiFindsTheDisc() {
+        val a = disc(450.0, 800.0, 40.0)
+        assertThat(FaceChoice.byHint(listOf(a), Vec2(450.0 + 1.4 * 40, 800.0))).isSameInstanceAs(a)
+        assertThat(FaceChoice.byHint(listOf(a), Vec2(450.0 + 1.6 * 40, 800.0))).isNull()
+    }
+
+    @Test
+    fun aHintBetweenTwoDiscsTakesTheNearer() {
+        val left = disc(300.0, 800.0, 100.0)
+        val right = disc(500.0, 800.0, 100.0)
+        // 120 px from the left (1.2 r), 80 px from the right (0.8 r): both reach, the right is nearer.
+        assertThat(FaceChoice.byHint(listOf(left, right), Vec2(420.0, 800.0))).isSameInstanceAs(right)
+    }
+}

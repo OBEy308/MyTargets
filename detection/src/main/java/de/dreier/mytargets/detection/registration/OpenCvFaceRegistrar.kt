@@ -82,17 +82,23 @@ class OpenCvFaceRegistrar : FaceRegistrar {
         }
         debug.show(DebugImages.CLASSES) { DebugImages.classes(classes) }
         debug.show(DebugImages.DISCS) { DebugImages.discs(small, discs) }
-        if (discs.counted.isEmpty()) {
-            return failed(DetectionFailure.FACE_NOT_FOUND, "no yellow disc with red around it")
+        val taken = when (val choice = chooseDisc(discs, scale, request)) {
+            is DiscChoice.Taken -> choice
+            is DiscChoice.Refused -> return choice.outcome
         }
-        if (discs.counted.size != request.layout.faceCount) {
-            return failed(
-                DetectionFailure.FACE_MISMATCH,
-                "${discs.counted.size} yellow discs, expected ${request.layout.faceCount}"
-            )
+        val disc = taken.disc
+
+        // The colours of the second pass came from the largest disc; a chosen
+        // other face gets its own (face-choice design, "Farbbezug nach der Wahl").
+        // A hint finds its disc among the measured ones, so the largest counted
+        // disc may come back as another object with the same centre.
+        val largest = discs.counted.maxByOrNull { it.radius }
+        if (largest == null || largest.centre.distanceTo(disc.centre) > 0.5 * largest.radius) {
+            ColourClassifier.discReference(hsv, classes, disc.centre, disc.radius)?.let { reference ->
+                classes = ColourClassifier.classify(hsv, reference)
+            }
         }
 
-        val disc = discs.counted.maxBy { it.radius }
         val rings = RingSearch.find(classes, disc, request.transitions, scale.f)
         debug.show(DebugImages.RINGS) { DebugImages.rings(small, rings) }
         val accepted = rings.filter { it.accepted }
@@ -144,8 +150,59 @@ class OpenCvFaceRegistrar : FaceRegistrar {
                 radialRms = HomographyRefinement.radialRms(turned, ring)
             )
         }
-        return RegistrationOutcome.Registered(imageToTarget, imagedCentre, fits, roll)
+        return RegistrationOutcome.Registered(imageToTarget, imagedCentre, fits, roll, taken.among)
     }
+
+    private sealed interface DiscChoice {
+        class Taken(val disc: Disc, val among: Int) : DiscChoice
+        class Refused(val outcome: RegistrationOutcome.Failed) : DiscChoice
+    }
+
+    /**
+     * The disc to register from: the one a hint reaches among all measured
+     * discs; else the only counted one; else, when one face is expected, the
+     * one [FaceChoice] takes, or the counted discs as candidates.
+     */
+    private fun chooseDisc(discs: DiscSearch, scale: WorkingScale, request: RegistrationRequest): DiscChoice {
+        val hint = request.faceHint
+        if (hint != null) {
+            val working = Vec2(hint.x * scale.width, hint.y * scale.height)
+            val disc = FaceChoice.byHint(discs.measured, working)
+                ?: return DiscChoice.Refused(failed(DetectionFailure.FACE_NOT_FOUND, "the hint reaches no disc"))
+            return DiscChoice.Taken(disc, 1)
+        }
+        val counted = discs.counted
+        if (counted.isEmpty()) {
+            return DiscChoice.Refused(failed(DetectionFailure.FACE_NOT_FOUND, "no yellow disc with red around it"))
+        }
+        if (request.layout.faceCount == 1 && counted.size > 1) {
+            return when (val choice = FaceChoice.choose(counted, scale.width, scale.height)) {
+                is FaceChoice.Choice.Chosen -> DiscChoice.Taken(choice.disc, counted.size)
+                FaceChoice.Choice.Open -> DiscChoice.Refused(
+                    RegistrationOutcome.Failed(
+                        DetectionFailure.FACE_MISMATCH,
+                        "${counted.size} yellow discs, none clearly the most central",
+                        counted.map { candidate(it, scale) }
+                    )
+                )
+            }
+        }
+        if (counted.size != request.layout.faceCount) {
+            return DiscChoice.Refused(
+                failed(
+                    DetectionFailure.FACE_MISMATCH,
+                    "${counted.size} yellow discs, expected ${request.layout.faceCount}"
+                )
+            )
+        }
+        return DiscChoice.Taken(counted.maxBy { it.radius }, 1)
+    }
+
+    /** Relative to the photograph; the half-pixel offset is negligible at this reach. */
+    private fun candidate(disc: Disc, scale: WorkingScale) = FaceCandidate(
+        Vec2(disc.centre.x / scale.width, disc.centre.y / scale.height),
+        disc.radius / scale.width
+    )
 
     private class Start(val result: Rectification.Result?, val rejections: List<String>)
 

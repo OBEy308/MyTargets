@@ -155,6 +155,30 @@ object SyntheticFace {
         return photo
     }
 
+    /**
+     * Faces head on at [centres] on [width] x [height], [spotRadiusPx] per spot
+     * radius each, or [radii] face by face when given.
+     */
+    fun faces(
+        width: Int,
+        height: Int,
+        centres: List<Vec2>,
+        spotRadiusPx: Double = 200.0,
+        radii: List<Double> = List(centres.size) { spotRadiusPx }
+    ): Mat {
+        require(radii.size == centres.size) { "one radius per face" }
+        val photo = Mat(height, width, CvType.CV_8UC3, BACKGROUND)
+        for ((centre, radius) in centres.zip(radii)) {
+            for ((r, colour) in RINGS) {
+                Imgproc.circle(
+                    photo, Point(centre.x, centre.y), (r * radius).toInt(), colour,
+                    Imgproc.FILLED, Imgproc.LINE_AA
+                )
+            }
+        }
+        return photo
+    }
+
     fun blank(width: Int, height: Int): Mat = Mat(height, width, CvType.CV_8UC3, BACKGROUND)
 
     /** The nine values of [m], row by row, as RegistrationError takes them. */

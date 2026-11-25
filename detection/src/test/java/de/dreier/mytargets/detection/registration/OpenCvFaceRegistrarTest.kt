@@ -74,14 +74,84 @@ class OpenCvFaceRegistrarTest {
         assertThat(errorSeenAt(45.0)).isAtMost(0.005)
     }
 
-    @Test
-    fun threeFacesAreAMismatch() {
-        val outcome = register(SyntheticFace.threeFaces())
+    private fun register(photo: Mat, hint: Vec2?): RegistrationOutcome =
+        try {
+            registrar.register(
+                photo, RegistrationRequest(FaceLayout.singleSpot(), RingTransitions.WA_FULL, faceHint = hint)
+            )
+        } finally {
+            photo.release()
+        }
 
-        assertThat(outcome).isInstanceOf(RegistrationOutcome.Failed::class.java)
-        outcome as RegistrationOutcome.Failed
+    private fun registered(outcome: RegistrationOutcome): RegistrationOutcome.Registered {
+        assertWithMessage("outcome of the registration")
+            .that(outcome).isInstanceOf(RegistrationOutcome.Registered::class.java)
+        return outcome as RegistrationOutcome.Registered
+    }
+
+    private fun failure(outcome: RegistrationOutcome): RegistrationOutcome.Failed {
+        assertWithMessage("outcome of the registration")
+            .that(outcome).isInstanceOf(RegistrationOutcome.Failed::class.java)
+        return outcome as RegistrationOutcome.Failed
+    }
+
+    private fun twoFaces() = SyntheticFace.faces(1600, 600, listOf(Vec2(500.0, 300.0), Vec2(1100.0, 300.0)), 150.0)
+
+    @Test
+    fun threeFacesTakeTheMiddleOne() {
+        val outcome = registered(register(SyntheticFace.threeFaces()))
+
+        assertThat(outcome.imagedCentre.distanceTo(Vec2(800.0, 300.0))).isLessThan(5.0)
+        assertThat(outcome.chosenAmong).isEqualTo(3)
+    }
+
+    @Test
+    fun twoFacesEquallyCentralAreOpenWithTwoCandidates() {
+        val outcome = failure(register(twoFaces()))
+
         assertThat(outcome.failure).isEqualTo(DetectionFailure.FACE_MISMATCH)
-        assertThat(outcome.detail).contains("3 yellow discs")
+        assertThat(outcome.candidates).hasSize(2)
+        val centres = outcome.candidates.map { it.centre }.sortedBy { it.x }
+        assertThat(centres[0].x).isWithin(0.01).of(0.3125)
+        assertThat(centres[0].y).isWithin(0.01).of(0.5)
+        assertThat(centres[1].x).isWithin(0.01).of(0.6875)
+        assertThat(centres[1].y).isWithin(0.01).of(0.5)
+    }
+
+    @Test
+    fun aHintChoosesEachOfTheTwo() {
+        val left = registered(register(twoFaces(), Vec2(0.3125, 0.5)))
+        val right = registered(register(twoFaces(), Vec2(0.6875, 0.5)))
+
+        assertThat(left.imagedCentre.distanceTo(Vec2(500.0, 300.0))).isLessThan(5.0)
+        assertThat(right.imagedCentre.distanceTo(Vec2(1100.0, 300.0))).isLessThan(5.0)
+    }
+
+    @Test
+    fun aHintIntoNothingIsFaceNotFound() {
+        assertThat(failure(register(twoFaces(), Vec2(0.5, 0.1))).failure)
+            .isEqualTo(DetectionFailure.FACE_NOT_FOUND)
+    }
+
+    @Test
+    fun aHintIsCheckedWithASingleFace() {
+        val photo = SyntheticFace.photograph(1600, 1200, SyntheticFace.view(0.0, 400.0, Vec2(800.0, 600.0)))
+        assertThat(failure(register(photo, Vec2(0.1, 0.1))).failure)
+            .isEqualTo(DetectionFailure.FACE_NOT_FOUND)
+    }
+
+    @Test
+    fun aHintFindsADiscTheCountLeftOut() {
+        // Gold radii 60 and 28: 0.47 of the largest, so the count drops the small one.
+        fun photo() = SyntheticFace.faces(
+            1600, 800, listOf(Vec2(450.0, 400.0), Vec2(1250.0, 400.0)), radii = listOf(300.0, 140.0)
+        )
+        val alone = registered(register(photo()))
+        assertThat(alone.chosenAmong).isEqualTo(1)
+        assertThat(alone.imagedCentre.distanceTo(Vec2(450.0, 400.0))).isLessThan(5.0)
+
+        val hinted = registered(register(photo(), Vec2(1250.0 / 1600, 0.5)))
+        assertThat(hinted.imagedCentre.distanceTo(Vec2(1250.0, 400.0))).isLessThan(5.0)
     }
 
     @Test

@@ -45,7 +45,7 @@ class FaceChoiceTest {
         val choice = FaceChoice.choose(
             listOf(disc(450.0, 700.0, 40.0), disc(300.0, 900.0, 35.0)), width, height
         )
-        assertThat(choice).isEqualTo(FaceChoice.Choice.Open)
+        assertThat(choice).isInstanceOf(FaceChoice.Choice.Open::class.java)
     }
 
     @Test
@@ -59,7 +59,7 @@ class FaceChoiceTest {
     fun aLeadJustUnderTheLimitIsOpen() {
         val a = disc(450.0, 800.0, 40.0)
         val b = disc(450.0, 800.0 + 0.169 * halfDiagonal, 40.0)
-        assertThat(FaceChoice.choose(listOf(b, a), width, height)).isEqualTo(FaceChoice.Choice.Open)
+        assertThat(FaceChoice.choose(listOf(b, a), width, height)).isInstanceOf(FaceChoice.Choice.Open::class.java)
     }
 
     @Test
@@ -68,7 +68,7 @@ class FaceChoiceTest {
         val a = disc(30.0, 800.0, 42.0)
         val b = disc(890.0, 100.0, 40.0)
         assertThat(FaceChoice.sticksOut(a, width, height)).isTrue()
-        assertThat(FaceChoice.choose(listOf(a, b), width, height)).isEqualTo(FaceChoice.Choice.Open)
+        assertThat(FaceChoice.choose(listOf(a, b), width, height)).isInstanceOf(FaceChoice.Choice.Open::class.java)
     }
 
     @Test
@@ -92,5 +92,38 @@ class FaceChoiceTest {
         val right = disc(500.0, 800.0, 100.0)
         // 120 px from the left (1.2 r), 80 px from the right (0.8 r): both reach, the right is nearer.
         assertThat(FaceChoice.byHint(listOf(left, right), Vec2(420.0, 800.0))).isSameInstanceAs(right)
+    }
+
+    @Test
+    fun aLeftOutDiscMoreCentralThanTheChosenOneOpensTheChoice() {
+        // A shot-out or undersized face in the middle is not counted; the clean
+        // neighbour must not win just because the count left the middle out.
+        val neighbour = disc(450.0, 1100.0, 40.0)
+        val floor = disc(100.0, 100.0, 60.0)
+        val middle = disc(450.0, 800.0, 30.0)
+        val choice = FaceChoice.choose(listOf(neighbour, floor), width, height, others = listOf(neighbour, floor, middle))
+
+        assertThat(choice).isInstanceOf(FaceChoice.Choice.Open::class.java)
+        assertThat((choice as FaceChoice.Choice.Open).leftOut).containsExactly(middle)
+    }
+
+    @Test
+    fun aLeftOutDiscFarFromTheMiddleDoesNotStopTheChoice() {
+        val meant = disc(450.0, 800.0, 40.0)
+        val floor = disc(100.0, 1500.0, 60.0)
+        val fleck = disc(800.0, 100.0, 10.0)
+        val choice = FaceChoice.choose(listOf(meant, floor), width, height, others = listOf(meant, floor, fleck))
+
+        assertThat(chosen(choice)).isSameInstanceAs(meant)
+    }
+
+    @Test
+    fun aDuplicateOfTheChosenDiscIsNoRival() {
+        val meant = disc(450.0, 800.0, 40.0)
+        val floor = disc(100.0, 1500.0, 60.0)
+        val duplicate = disc(452.0, 801.0, 38.0)
+        val choice = FaceChoice.choose(listOf(meant, floor), width, height, others = listOf(duplicate, floor))
+
+        assertThat(chosen(choice)).isSameInstanceAs(meant)
     }
 }

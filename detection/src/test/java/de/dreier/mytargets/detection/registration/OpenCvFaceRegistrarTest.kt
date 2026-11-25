@@ -141,6 +141,22 @@ class OpenCvFaceRegistrarTest {
     }
 
     @Test
+    fun aCentralFaceTheCountLeftOutIsNeverPassedOver() {
+        // Gold radii 20 in the middle and 50 beside it: the middle one is under half
+        // the largest and not counted. Without looking at it, the neighbour at 0.38
+        // would lead the far face at 0.71 and be taken.
+        val photo = SyntheticFace.faces(
+            1600, 1200, listOf(Vec2(800.0, 600.0), Vec2(420.0, 600.0), Vec2(1350.0, 150.0)),
+            radii = listOf(100.0, 250.0, 250.0)
+        )
+        val outcome = failure(register(photo))
+
+        assertThat(outcome.failure).isEqualTo(DetectionFailure.FACE_MISMATCH)
+        val centres = outcome.candidates.map { it.centre }
+        assertThat(centres.any { it.x in 0.49..0.51 && it.y in 0.49..0.51 }).isTrue()
+    }
+
+    @Test
     fun aHintFindsADiscTheCountLeftOut() {
         // Gold radii 60 and 28: 0.47 of the largest, so the count drops the small one.
         fun photo() = SyntheticFace.faces(

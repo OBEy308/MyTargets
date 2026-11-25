@@ -38,18 +38,35 @@ object FaceChoice {
 
     sealed interface Choice {
         class Chosen(val disc: Disc) : Choice
-        data object Open : Choice
+        /** [leftOut]: discs the count left out that lie as central as the most central counted one. */
+        data class Open(val leftOut: List<Disc> = emptyList()) : Choice
     }
 
-    /** [counted] has at least two discs; [width] x [height] is the working image. */
-    fun choose(counted: List<Disc>, width: Int, height: Int): Choice {
+    /**
+     * [counted] has at least two discs; [width] x [height] is the working image.
+     * [others] are all discs the search found after merging, counted or not:
+     * one the count left out (shot-out gold, under half the largest) that lies
+     * within [MIN_LEAD] of the most central counted disc, or more central,
+     * keeps the choice open, so a clean neighbour is never taken in its place.
+     */
+    fun choose(counted: List<Disc>, width: Int, height: Int, others: List<Disc> = emptyList()): Choice {
         require(counted.size >= 2) { "a choice needs at least two discs, got ${counted.size}" }
         val byCentre = counted.sortedBy { centre(it, width, height) }
         val a = byCentre[0]
         val b = byCentre[1]
         val lead = centre(b, width, height) - centre(a, width, height)
-        return if (lead >= MIN_LEAD && !sticksOut(a, width, height)) Choice.Chosen(a) else Choice.Open
+        val leftOut = others.filter { other ->
+            counted.none { same(it, other) } && centre(other, width, height) < centre(a, width, height) + MIN_LEAD
+        }
+        return if (lead >= MIN_LEAD && !sticksOut(a, width, height) && leftOut.isEmpty()) {
+            Choice.Chosen(a)
+        } else {
+            Choice.Open(leftOut)
+        }
     }
+
+    /** Two measurements of one disc: each centre inside the larger radius of the two. */
+    private fun same(a: Disc, b: Disc) = distance(a.centre, b.centre) < maxOf(a.radius, b.radius)
 
     /** [hint] in working pixels; null when no disc of [measured] reaches it. */
     fun byHint(measured: List<Disc>, hint: Vec2): Disc? =

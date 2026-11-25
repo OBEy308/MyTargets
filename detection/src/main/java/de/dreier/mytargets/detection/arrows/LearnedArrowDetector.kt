@@ -69,7 +69,7 @@ class LearnedArrowDetector(
 
     fun analyse(image: Mat, request: DetectionRequest, debug: DebugSink = DebugSink.NONE): LearnedAnalysis {
         val started = System.nanoTime()
-        val outcome = registrar.register(image, RegistrationRequest(request.layout, request.transitions), debug)
+        val outcome = registrar.register(image, RegistrationRequest(request.layout, request.transitions, request.faceHint), debug)
         val registered = System.nanoTime()
         val registration = when (outcome) {
             is RegistrationOutcome.Failed ->
@@ -105,7 +105,7 @@ class LearnedArrowDetector(
 
     override fun detect(image: Mat, request: DetectionRequest, debug: DebugSink): DetectionResult =
         when (val analysis = analyse(image, request, debug)) {
-            is LearnedAnalysis.NotRegistered -> DetectionResult.failed(analysis.registration.failure)
+            is LearnedAnalysis.NotRegistered -> DetectionResult.failed(analysis.registration.failure, analysis.registration.candidates)
             is LearnedAnalysis.Analysed -> DetectionResult(
                 shots = analysis.accepted.map {
                     val c = it.candidate

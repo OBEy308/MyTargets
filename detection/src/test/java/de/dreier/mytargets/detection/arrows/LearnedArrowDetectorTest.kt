@@ -29,6 +29,8 @@ import de.dreier.mytargets.detection.registration.RingTransitions
 import de.dreier.mytargets.detection.registration.RollAnchor
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import de.dreier.mytargets.detection.registration.FaceCandidate
+import de.dreier.mytargets.detection.registration.SyntheticFace
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -235,5 +237,36 @@ class LearnedArrowDetectorTest {
             LearnedDebugImages.HEATMAP, LearnedDebugImages.PEAKS
         ).inOrder()
         assertThat(shown.drop(4).map { it.second to it.third }).containsExactly(size to size, size to size)
+    }
+
+    private val twoCandidates = listOf(
+        FaceCandidate(Vec2(0.3, 0.5), 0.05), FaceCandidate(Vec2(0.7, 0.5), 0.05)
+    )
+
+    @Test
+    fun aMismatchCarriesItsCandidates() {
+        val detector = LearnedArrowDetector(model, registrar = StubRegistrar(RegistrationOutcome.Failed(DetectionFailure.FACE_MISMATCH, "t", twoCandidates)))
+        val photo = SyntheticFace.blank(400, 300)
+        val result = try {
+            detector.detect(photo, request(3))
+        } finally {
+            photo.release()
+        }
+
+        assertThat(result.failure).isEqualTo(DetectionFailure.FACE_MISMATCH)
+        assertThat(result.faceCandidates).containsExactlyElementsIn(twoCandidates).inOrder()
+    }
+
+    @Test
+    fun theHintReachesTheRegistrar() {
+        val recording = RecordingRegistrar()
+        val photo = SyntheticFace.blank(400, 300)
+        try {
+            LearnedArrowDetector(model, registrar = recording).detect(photo, request(3).copy(faceHint = Vec2(0.3, 0.5)))
+        } finally {
+            photo.release()
+        }
+
+        assertThat(recording.request!!.faceHint).isEqualTo(Vec2(0.3, 0.5))
     }
 }

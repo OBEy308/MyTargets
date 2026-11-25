@@ -17,6 +17,8 @@ package de.dreier.mytargets.detection
 
 import de.dreier.mytargets.detection.geometry.CameraIntrinsics
 import de.dreier.mytargets.detection.geometry.Mat3
+import de.dreier.mytargets.detection.geometry.Vec2
+import de.dreier.mytargets.detection.registration.FaceCandidate
 import de.dreier.mytargets.detection.registration.RingTransition
 import de.dreier.mytargets.detection.registration.Roll
 import org.opencv.core.Mat
@@ -54,26 +56,36 @@ class DetectedFace(
     val roll: Roll
 )
 
+/**
+ * [faceCandidates]: the yellow discs to choose from when the registration
+ * could not tell which face is meant (face-choice design); only with
+ * FACE_MISMATCH, relative to the photograph.
+ */
 class DetectionResult(
     val shots: List<DetectedShot>,
     val faceConfidence: Float,
     val reason: SelectionReason?,
     val failure: DetectionFailure?,
-    val face: DetectedFace?
+    val face: DetectedFace?,
+    val faceCandidates: List<FaceCandidate> = emptyList()
 ) {
     init {
         require((face == null) == (failure != null)) {
             "a result carries its face exactly when the detection did not fail"
         }
+        require(faceCandidates.isEmpty() || failure == DetectionFailure.FACE_MISMATCH) {
+            "face candidates come only with FACE_MISMATCH"
+        }
     }
 
     companion object {
-        fun failed(failure: DetectionFailure) = DetectionResult(
+        fun failed(failure: DetectionFailure, candidates: List<FaceCandidate> = emptyList()) = DetectionResult(
             shots = emptyList(),
             faceConfidence = 0f,
             reason = null,
             failure = failure,
-            face = null
+            face = null,
+            faceCandidates = candidates
         )
     }
 }
@@ -91,7 +103,9 @@ data class DetectionRequest(
     val zoneRadii: List<Double>,
     val transitions: List<RingTransition>,
     val expectedShots: Int,
-    val intrinsics: CameraIntrinsics
+    val intrinsics: CameraIntrinsics,
+    /** The face the user tapped, relative to the photograph; null for the first scan. */
+    val faceHint: Vec2? = null
 ) {
     init {
         require(zoneRadii.isNotEmpty()) { "at least one zone radius is required" }

@@ -17,6 +17,7 @@ package de.dreier.mytargets.detection
 
 import de.dreier.mytargets.detection.arrows.WaFullZones
 import de.dreier.mytargets.detection.geometry.CameraIntrinsics
+import de.dreier.mytargets.detection.geometry.Vec2
 import de.dreier.mytargets.detection.registration.RingTransitions
 
 /**
@@ -26,7 +27,7 @@ import de.dreier.mytargets.detection.registration.RingTransitions
  * model has seen.
  */
 object DetectionRequests {
-    fun waFull(shotsPerEnd: Int, intrinsics: CameraIntrinsics) = DetectionRequest(
-        FaceLayout.singleSpot(), WaFullZones.RADII, RingTransitions.WA_FULL, shotsPerEnd, intrinsics
+    fun waFull(shotsPerEnd: Int, intrinsics: CameraIntrinsics, faceHint: Vec2? = null) = DetectionRequest(
+        FaceLayout.singleSpot(), WaFullZones.RADII, RingTransitions.WA_FULL, shotsPerEnd, intrinsics, faceHint
     )
 }

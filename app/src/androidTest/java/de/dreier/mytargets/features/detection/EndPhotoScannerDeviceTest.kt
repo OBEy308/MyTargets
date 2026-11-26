@@ -165,11 +165,10 @@ class EndPhotoScannerDeviceTest {
 
         /** The same list as ScanReferenceRun.REFERENCE in :detection. */
         val REFERENCE: List<Pair<Double, Double>> = listOf(
-            -0.0383 to -0.0848,
-            -0.0046 to 0.0931,
-            -0.0340 to 0.0122,
-            -0.0742 to -0.0321,
-            -0.0860 to 0.0411
+            -0.0395 to -0.0838,
+            -0.0097 to 0.0982,
+            -0.0388 to 0.0128,
+            -0.0958 to 0.0465
         )
     }
 }

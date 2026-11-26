@@ -1,0 +1,16 @@
+{
+  "inputSize": 768,
+  "stride": 2,
+  "kernel": 5,
+  "preShrinkMaxSide": 2000,
+  "threshold": 0.08,
+  "training": "../../MyTargets-learn/runs/all-2026-11-26",
+  "corpus": "9e8e325",
+  "thresholdFrom": "median of r6 FP-limited fold thresholds (0.08, 0.08, 0.10, 0.08, 0.08)",
+  "crossValidation": {
+    "oblique": "r6 cross-validation at 0.08: 81.7 % of oblique outdoor arrows at 0.43 FP/view",
+    "fpLimited": "r6 cross-validation at 0.08: hall 81.5 % at 0.65 FP/view, ring 94.3 %; outdoor 80.2 % at 0.57 FP/view, ring 96.0 %, median error 0.0049"
+  },
+  "precision": "fp16",
+  "exported": "2026-11-26"
+}

@@ -45,7 +45,7 @@ class ScanApplicationTest {
             failure = null,
             face = DetectedFace(Mat3.identity(), 2252, 4000, Roll.NOT_MEASURED)
         ),
-        "r4-all-2026-09"
+        "r6-all-2026-11"
     )
 
     @Test

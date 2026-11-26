@@ -33,7 +33,7 @@ class LoadedDetector(val detector: ArrowDetector, val modelName: String)
  * ModelUnavailable and retries next time.
  */
 object ModelLoading {
-    const val MODEL_NAME = "r4-all-2026-09"
+    const val MODEL_NAME = "r6-all-2026-11"
     private const val MODEL_DIR = "arrows/$MODEL_NAME"
 
     fun load(context: Context): LoadedDetector {

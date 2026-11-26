@@ -341,7 +341,16 @@ class LearnedArrowCorpusRun {
          * matched and 14 false positives. On its 89 registered frontal views
          * the finder takes 136 of 372 hits at 219 false positives; see the
          * design document's addendum of 2026-11-24.
+         *
+         * Set again on 2026-11-26 for the model r6-all-2026-11 (training
+         * runs/all-2026-11-26, threshold 0.08), trained on every photograph
+         * here including the hall series, so the whole group is an upper bound
+         * now; its quality on new photographs is r6's cross-validation (hall
+         * 81.5 % at 0.65 FP/view, oblique outdoor 81.7 % at 0.43). The group
+         * goes from 337 to 382 matched at 14 false positives either way, ring
+         * values 232 of 236; the median error bound rises from 0.0064 to
+         * 0.0084. Frontal: 661 of 955 at 50 false positives, the hall 69.4 %.
          */
-        val PINS = ArrowPins(photographs = 92, listed = 527, matched = 337, falsePositives = 14, correctScores = 202, comparableScores = 204, medianErrorBound = 0.006369, p95ErrorBound = 0.017320)
+        val PINS = ArrowPins(photographs = 92, listed = 527, matched = 382, falsePositives = 14, correctScores = 232, comparableScores = 236, medianErrorBound = 0.008382, p95ErrorBound = 0.017840)
     }
 }

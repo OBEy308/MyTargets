@@ -153,7 +153,8 @@ class EndPhotoScannerDeviceTest {
         val millis = SystemClock.elapsedRealtime() - started
         Log.i(TAG, "scan cancelled after $CANCEL_AFTER_MS ms returned after $millis ms")
         assertThat(outcome).isNull()
-        // Loading and decoding take about a second, the forward pass alone 2.6 s on the S25.
+        // Loading takes about 0.2 s and decoding 0.1 s on the S25 (2026-11-26), the forward pass
+        // alone 2.6 s: 100 ms cancels during loading; 300 ms raced the start of the forward pass.
         assertThat(millis).isLessThan(2500L)
         assertThat(scanner.scan(photo, waFull, 6)).isInstanceOf(ScanOutcome.Detected::class.java)
     }
@@ -161,7 +162,7 @@ class EndPhotoScannerDeviceTest {
     private companion object {
         const val TAG = "EndPhotoScanner"
         const val VIEW = "2026-08-15_bedeckt_frontal_02"
-        const val CANCEL_AFTER_MS = 300L
+        const val CANCEL_AFTER_MS = 100L
 
         /** The same list as ScanReferenceRun.REFERENCE in :detection. */
         val REFERENCE: List<Pair<Double, Double>> = listOf(

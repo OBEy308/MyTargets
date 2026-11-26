@@ -276,7 +276,13 @@ class RollAnchorCorpusRun {
          * anchored; the spreads stay at 5.1 and 4.6 degrees. Still not
          * registered among views with tips: the three 3-spot views of 29.9. and
          * 2026-09-29_bedeckt_leicht-schraeg_09, which ask the user instead.
+         *
+         * Set again on 2026-11-26: a lone counted disc no longer wins over a
+         * left-out shot-out gold more central than it. The four views
+         * 2026-10-06_halle_frontal_01 to _04 had registered the face below the
+         * meant one (error 2.8 to 2.9 spot radii) and now ask the user: 250
+         * views in 95 ends, 228 anchored; the spreads stay at 5.1 and 4.6 degrees.
          */
-        val PINS = RollPins(views = 254, anchored = 232)
+        val PINS = RollPins(views = 250, anchored = 228)
     }
 }

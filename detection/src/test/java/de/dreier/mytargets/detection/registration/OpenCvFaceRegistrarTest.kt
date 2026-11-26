@@ -26,6 +26,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.Point
+import org.opencv.core.Scalar
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
 
 class OpenCvFaceRegistrarTest {
 
@@ -154,6 +158,35 @@ class OpenCvFaceRegistrarTest {
         assertThat(outcome.failure).isEqualTo(DetectionFailure.FACE_MISMATCH)
         val centres = outcome.candidates.map { it.centre }
         assertThat(centres.any { it.x in 0.49..0.51 && it.y in 0.49..0.51 }).isTrue()
+    }
+
+    /**
+     * The meant face in the middle with a third of its gold shot out (dark holes
+     * over 120 degrees, to 0.7 of the gold radius), so the count leaves it out
+     * for the clean gold of the face at the lower right edge (2026-10-06 hall).
+     */
+    private fun shotOutMiddleAndCleanEdge(): Mat {
+        val photo = SyntheticFace.faces(1600, 1200, listOf(Vec2(800.0, 600.0), Vec2(1450.0, 1050.0)), 250.0)
+        Imgproc.ellipse(
+            photo, Point(800.0, 600.0), Size(35.0, 35.0), 0.0, 0.0, 120.0,
+            Scalar(30.0, 30.0, 30.0), Imgproc.FILLED
+        )
+        return photo
+    }
+
+    @Test
+    fun aLoneCleanDiscAtTheEdgeIsNotTakenOverAShotOutOneInTheMiddle() {
+        val outcome = failure(register(shotOutMiddleAndCleanEdge()))
+
+        assertThat(outcome.failure).isEqualTo(DetectionFailure.FACE_MISMATCH)
+        val centres = outcome.candidates.map { it.centre }
+        assertThat(centres.any { it.x in 0.49..0.51 && it.y in 0.49..0.51 }).isTrue()
+    }
+
+    @Test
+    fun aHintTakesTheShotOutFaceInTheMiddle() {
+        val hinted = registered(register(shotOutMiddleAndCleanEdge(), Vec2(0.5, 0.5)))
+        assertThat(hinted.imagedCentre.distanceTo(Vec2(800.0, 600.0))).isLessThan(5.0)
     }
 
     @Test

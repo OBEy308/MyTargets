@@ -33,6 +33,14 @@ object FaceChoice {
      */
     const val MIN_LEAD = 0.17
 
+    /**
+     * Beside a lone counted disc, a left-out one keeps the choice open only from
+     * this share of its radius on: the size the count itself keeps (YellowDiscs).
+     * Smaller ones are flecks; on the corpus of 2026-11-26 the left-out golds
+     * that mattered were 0.89 to 1.0 of the counted one.
+     */
+    const val LONE_RIVAL_SIZE = 0.5
+
     /** A hint reaches a disc whose centre is at most this many radii away. */
     const val HINT_REACH = 1.5
 
@@ -43,14 +51,25 @@ object FaceChoice {
     }
 
     /**
-     * [counted] has at least two discs; [width] x [height] is the working image.
+     * [counted] has at least one disc; [width] x [height] is the working image.
      * [others] are all discs the search found after merging, counted or not:
      * one the count left out (shot-out gold, under half the largest) that lies
      * within [MIN_LEAD] of the most central counted disc, or more central,
      * keeps the choice open, so a clean neighbour is never taken in its place.
+     * A lone counted disc is taken unless such a left-out one is at least
+     * [LONE_RIVAL_SIZE] of its radius: a shot-out gold in the middle beside the
+     * clean gold of a face at the edge (2026-10-06 hall).
      */
     fun choose(counted: List<Disc>, width: Int, height: Int, others: List<Disc> = emptyList()): Choice {
-        require(counted.size >= 2) { "a choice needs at least two discs, got ${counted.size}" }
+        require(counted.isNotEmpty()) { "a choice needs at least one disc" }
+        if (counted.size == 1) {
+            val lone = counted.single()
+            val rivals = others.filter { other ->
+                !same(lone, other) && other.radius >= LONE_RIVAL_SIZE * lone.radius &&
+                    centre(other, width, height) < centre(lone, width, height) + MIN_LEAD
+            }
+            return if (rivals.isEmpty()) Choice.Chosen(lone) else Choice.Open(rivals)
+        }
         val byCentre = counted.sortedBy { centre(it, width, height) }
         val a = byCentre[0]
         val b = byCentre[1]

@@ -39,7 +39,8 @@ import java.io.File
  * measures and judges only the face choice (face-choice design, "Tests"):
  * (a) a face chosen among several counted discs is never another one than the
  * reference's; (b) every photograph left open registers when the reference
- * centre is given as the hint; (c) the open ones are listed in the report.
+ * centre is given as the hint; (c) the open ones are listed in the report;
+ * (d) no registration at all lands on another face than the reference's.
  */
 class RegistrationCorpusRun {
 
@@ -78,6 +79,7 @@ class RegistrationCorpusRun {
         val chosen = ArrayList<String>()
         val open = ArrayList<String>()
         val hintFailures = ArrayList<String>()
+        val wrongFaces = ArrayList<String>()
         for (entry in entries) {
             val file = CorpusPhotos.imageFileOf(root, entry.imageName, files[entry.imageName].orEmpty())
             val image = Imgcodecs.imread(file.absolutePath)
@@ -94,8 +96,11 @@ class RegistrationCorpusRun {
                 }
                 val row = rowFor(entry, outcome, reference, image.cols(), image.rows())
                 rows += row
+                val max = row.error?.max
+                if (outcome is RegistrationOutcome.Registered && max != null && max >= MAX_FACE_ERROR) {
+                    wrongFaces += "${entry.imageName}: error max $max"
+                }
                 if (outcome is RegistrationOutcome.Registered && outcome.chosenAmong > 1) {
-                    val max = row.error?.max
                     chosen += "${entry.imageName} (${outcome.chosenAmong} discs, error max ${max ?: "-"})"
                     if (reference != null && (max == null || max >= MAX_CHOSEN_ERROR)) {
                         wrongChoices += "${entry.imageName}: chosen among ${outcome.chosenAmong}, error max $max"
@@ -129,6 +134,8 @@ class RegistrationCorpusRun {
             .that(wrongChoices).isEmpty()
         assertWithMessage("an open choice must register with the reference centre as the hint")
             .that(hintFailures).isEmpty()
+        assertWithMessage("no registration may land on another face than the reference's")
+            .that(wrongFaces).isEmpty()
     }
 
     /**
@@ -194,6 +201,12 @@ class RegistrationCorpusRun {
         /** Spot radii: far below the distance to any neighbouring face. */
         const val MAX_CHOSEN_ERROR = 0.05
         const val MAX_HINTED_ERROR = 0.02
+
+        /**
+         * Far above any registration of the meant face (at most 0.027 on
+         * 2026-11-26) and far below one of a neighbour (2.8 to 2.9).
+         */
+        const val MAX_FACE_ERROR = 0.5
         const val WA6RING = "WA6Ring"
         const val WA6RING_IN_WAFULL_UNITS = 0.6
     }

@@ -126,4 +126,44 @@ class FaceChoiceTest {
 
         assertThat(chosen(choice)).isSameInstanceAs(meant)
     }
+
+    @Test
+    fun aLoneDiscIsChosen() {
+        val meant = disc(600.0, 1100.0, 40.0)
+        assertThat(chosen(FaceChoice.choose(listOf(meant), width, height, others = listOf(meant)))).isSameInstanceAs(meant)
+    }
+
+    @Test
+    fun aLoneDiscAtTheEdgeWithAShotOutGoldInTheMiddleIsOpen() {
+        // 2026-10-06 hall: only the clean gold of the face below counts, the
+        // meant one in the middle is shot out and left out by the count.
+        val edge = disc(850.0, 1500.0, 50.0)
+        val middle = disc(450.0, 800.0, 46.0)
+        val choice = FaceChoice.choose(listOf(edge), width, height, others = listOf(edge, middle))
+
+        assertThat(choice).isInstanceOf(FaceChoice.Choice.Open::class.java)
+        assertThat((choice as FaceChoice.Choice.Open).leftOut).containsExactly(middle)
+    }
+
+    @Test
+    fun aLoneDiscKeepsItsChoiceAgainstSmallFlecks() {
+        // Flecks under half its size are what the count drops anyway.
+        val meant = disc(600.0, 1100.0, 40.0)
+        val fleck = disc(450.0, 800.0, 19.0)
+        assertThat(chosen(FaceChoice.choose(listOf(meant), width, height, others = listOf(meant, fleck)))).isSameInstanceAs(meant)
+    }
+
+    @Test
+    fun aLoneDiscKeepsItsChoiceAgainstALargeOneFartherOut() {
+        val meant = disc(450.0, 800.0, 40.0)
+        val outer = disc(450.0, 800.0 + 0.35 * halfDiagonal, 40.0)
+        assertThat(chosen(FaceChoice.choose(listOf(meant), width, height, others = listOf(meant, outer)))).isSameInstanceAs(meant)
+    }
+
+    @Test
+    fun aLoneDiscIsNoRivalOfItsOwnDuplicate() {
+        val meant = disc(450.0, 800.0, 40.0)
+        val duplicate = disc(452.0, 801.0, 38.0)
+        assertThat(chosen(FaceChoice.choose(listOf(meant), width, height, others = listOf(duplicate)))).isSameInstanceAs(meant)
+    }
 }

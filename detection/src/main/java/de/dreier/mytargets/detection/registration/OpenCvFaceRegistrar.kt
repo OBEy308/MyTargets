@@ -175,14 +175,18 @@ class OpenCvFaceRegistrar : FaceRegistrar {
         if (counted.isEmpty()) {
             return DiscChoice.Refused(failed(DetectionFailure.FACE_NOT_FOUND, "no yellow disc with red around it"))
         }
-        if (request.layout.faceCount == 1 && counted.size > 1) {
+        if (request.layout.faceCount == 1) {
             val merged = YellowDiscs.merge(discs.measured)
             return when (val choice = FaceChoice.choose(counted, scale.width, scale.height, merged)) {
                 is FaceChoice.Choice.Chosen -> DiscChoice.Taken(choice.disc, counted.size)
                 is FaceChoice.Choice.Open -> DiscChoice.Refused(
                     RegistrationOutcome.Failed(
                         DetectionFailure.FACE_MISMATCH,
-                        "${counted.size} yellow discs, none clearly the most central",
+                        if (counted.size == 1) {
+                            "1 yellow disc and a left-out one as central"
+                        } else {
+                            "${counted.size} yellow discs, none clearly the most central"
+                        },
                         (counted + choice.leftOut).map { candidate(it, scale) }
                     )
                 )

@@ -282,7 +282,12 @@ class RollAnchorCorpusRun {
          * 2026-10-06_halle_frontal_01 to _04 had registered the face below the
          * meant one (error 2.8 to 2.9 spot radii) and now ask the user: 250
          * views in 95 ends, 228 anchored; the spreads stay at 5.1 and 4.6 degrees.
+         *
+         * Set again on 2026-11-30 (corpus 6065cd5, the hall series of 27.11.,
+         * 12 views with clicked tips): all register on the meant face and all
+         * are anchored, 262 views in 99 ends, 240 anchored; the spreads stay at
+         * 5.1 and 4.6 degrees.
          */
-        val PINS = RollPins(views = 250, anchored = 228)
+        val PINS = RollPins(views = 262, anchored = 240)
     }
 }

@@ -478,3 +478,29 @@ Alle 89 registrierten Ansichten liegen bei höchstens 0,0065 Radien
 Registrierungsfehler. Für den Nutzer heißt das: kein falsches Ergebnis, aber
 auch keines. Die Wahl der Scheibe (Größe, Lage zur Bildmitte, Vollständigkeit
 der Ringe) bleibt die offene Aufgabe aus dem Oktober-Nachtrag.
+
+## Nachtrag 2026-11-30: erster Hallentest von r6 mit App-Scan
+
+Am 27.11.2026 wurde in derselben Halle jede Passe mit der App gescannt, mit dem
+Modell r6-all-2026-11 (Branch `model/r6-all-2026-11`), und nichts korrigiert;
+dazu je Passe ein oder zwei Kamerafotos (12 Fotos, 8 Passen, Korpus-Commit
+6065cd5, alle frontal, 3 bis 8 Grad). Das Modell hat die Serie nicht gesehen
+(trainiert auf dem Korpus 9e8e325). Die stark beschossene Auflage mit
+zerschossenem Gold ist der Fall, der im November-Nachtrag als dringendster
+stand.
+
+| Messung | gefunden | Rate | Fehlfunde |
+|---|---|---|---|
+| Scan in der App, je Passe | 35 / 47 | 74 % | 1 (ein Pfeil doppelt) |
+| davon Passen mit 6 Pfeilen in der Runde | 32 / 42 | 76 % | 1 |
+| Korpuslauf, je Kamerafoto | 55 / 70 | 79 % | 6 auf 12 Ansichten (0,5 je Ansicht) |
+
+Zum Vergleich der Hallen-Scan vom Oktober mit r4: 11 von 51, 30 Treffer auf
+alten Löchern; im November-Korpuslauf r4 36,6 % bei 2,5 Fehlfunden je Ansicht.
+Die erste Passe lag in einer Runde mit 3 Pfeilen je Passe und konnte nur drei
+ihrer fünf Pfeile tragen. Übersehen werden vor allem Spitzen dicht beieinander
+im zerschossenen Gold (X, 9, 9, 10) und Pfeile weit außen (Ringe 2 bis 6, 8).
+Alle 12 Ansichten registrieren die gemeinte Auflage, obwohl links eine
+Nachbarauflage angeschnitten ist; die Pins ändern sich nur in den Zählungen
+(RealCorpusTest 323/316/7, FootPoint 307, Roll 262 Ansichten/240 verankert,
+Spreizungen unverändert), die schräge Gruppe bleibt, wie sie war.

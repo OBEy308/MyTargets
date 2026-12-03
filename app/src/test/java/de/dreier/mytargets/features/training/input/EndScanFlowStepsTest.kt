@@ -54,6 +54,36 @@ class EndScanFlowStepsTest {
     }
 
     @Test
+    fun permissionForANewScan() {
+        assertEquals(PermissionStep.START_SCAN, afterPermission(null, granted = true))
+        assertEquals(PermissionStep.NOTHING, afterPermission(null, granted = false))
+        // A scan whose camera never opened is replaced, as from the menu.
+        assertEquals(PermissionStep.START_SCAN, afterPermission(empty, granted = true))
+        assertEquals(PermissionStep.NOTHING, afterPermission(empty, granted = false))
+    }
+
+    @Test
+    fun permissionForAnotherPhotoContinuesTheScan() {
+        val p = empty.withPhoto("/a.jpg")
+        assertEquals(PermissionStep.OPEN_CAMERA, afterPermission(p, granted = true))
+        assertEquals(PermissionStep.CAPTURE_DIALOG, afterPermission(p, granted = false))
+    }
+
+    @Test
+    fun permissionAtSixPhotosOnlyBringsBackTheDialog() {
+        var p = empty
+        for (i in 1..6) p = p.withPhoto("/$i.jpg")
+        assertEquals(PermissionStep.CAPTURE_DIALOG, afterPermission(p, granted = true))
+    }
+
+    @Test
+    fun permissionDuringARunStartsANewScan() {
+        // Not reachable from the UI (the run's dialog is modal); a new scan as before.
+        val p = empty.withPhoto("/a.jpg").copy(capturing = false)
+        assertEquals(PermissionStep.START_SCAN, afterPermission(p, granted = true))
+    }
+
+    @Test
     fun anotherPhotoOnlyBelowSix() {
         var p = empty
         for (i in 1..5) {

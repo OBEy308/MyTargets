@@ -53,6 +53,7 @@ import pl.aprilapps.easyphotopicker.DefaultCallback
 import pl.aprilapps.easyphotopicker.EasyImage
 import timber.log.Timber
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Scans the current end from one or more photographs (app integration 8b, multi-photo
@@ -116,6 +117,17 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
      * death, rightly: the answer then comes before onResume and onLoadFinished.
      */
     private var cameraOpen = false
+    /** The camera permission was asked for and not answered yet; the answer decides what comes next. */
+    private var askingPermission = false
+    /**
+     * Ends that got an image while the training was not loaded: the loader may have read
+     * them before the insert, so [syncImages] reads them again once it is there.
+     */
+    private val staleImageEnds = mutableSetOf<Long>()
+    /** The loaded training [syncImages] last looked at. */
+    private var syncedData: LoaderResult? = null
+    /** Per end, the number of the image read last given to the in-memory end, see [IMAGE_READS]. */
+    private val imagesApplied = mutableMapOf<Long, Long>()
 
     fun restore(savedInstanceState: Bundle?) {
         pending = PendingScan.fromBundle(savedInstanceState?.getBundle(KEY_PENDING_SCAN))
@@ -146,16 +158,28 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     }
 
     fun onCameraPermissionResult(granted: Boolean) {
-        if (granted) startScan()
+        askingPermission = false
+        when (afterPermission(pending, granted)) {
+            PermissionStep.START_SCAN -> startScan()
+            PermissionStep.OPEN_CAMERA -> openCamera()
+            PermissionStep.CAPTURE_DIALOG -> showCaptureDialog()
+            PermissionStep.NOTHING -> Unit
+        }
     }
 
+    /** A new scan (menu, Retake), asking for the camera permission first if needed. */
     private fun requestCamera() {
         // Without the runtime permission the capture intent throws a SecurityException.
         if (PermissionUtils.hasCameraPermission(activity)) {
             startScan()
         } else {
-            PermissionUtils.requestCameraPermission(activity)
+            askPermission()
         }
+    }
+
+    private fun askPermission() {
+        askingPermission = true
+        PermissionUtils.requestCameraPermission(activity)
     }
 
     /** A new scan of the end on screen, with no photograph yet. */
@@ -173,6 +197,10 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
             cameraOpen = true
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(activity, R.string.no_camera_app, Toast.LENGTH_LONG).show()
+            backFromCamera()
+        } catch (e: SecurityException) {
+            // The permission went between the check and the intent.
+            Timber.w(e, "The camera may not be used")
             backFromCamera()
         }
     }
@@ -243,7 +271,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     /** The dialog "Photo N taken" for [pending]; it only shows the state, so it can come back any time. */
     private fun showCaptureDialog() {
         val p = pending ?: return
-        if (resumeStep(p) != ResumeStep.CAPTURE_DIALOG || captureDialog != null || attaching || cameraOpen) return
+        if (resumeStep(p) != ResumeStep.CAPTURE_DIALOG || captureDialog != null || attaching || cameraOpen || askingPermission) return
         val key = p.key
         val builder = MaterialDialog.Builder(activity)
             .title(activity.getString(R.string.scan_photo_taken, p.photos.size))
@@ -272,7 +300,13 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
 
     private fun anotherPhoto(key: String?) {
         val p = capturingScan(key) ?: return
-        if (offersAnotherPhoto(p)) openCamera() else showCaptureDialog()
+        when {
+            !offersAnotherPhoto(p) -> showCaptureDialog()
+            // The permission may have gone since the first photograph (e.g. revoked, process restarted).
+            PermissionUtils.hasCameraPermission(activity) -> openCamera()
+            // The answer continues this scan, see afterPermission.
+            else -> askPermission()
+        }
     }
 
     private fun evaluate(key: String?) {
@@ -308,8 +342,9 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
      * nothing while a run, a dialog, an attach or the camera is going.
      */
     fun resume() {
+        syncImages()
         val saved = pending ?: return
-        if (current != null || choosing || attaching || cameraOpen || captureDialog != null) return
+        if (current != null || choosing || attaching || cameraOpen || askingPermission || captureDialog != null) return
         if (host.loadedData == null) return
         // The camera is open or about to open (the permission answer comes before onResume).
         if (resumeStep(saved) == ResumeStep.WAIT_FOR_CAMERA) return
@@ -396,7 +431,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
             val attached = p.photos.all { it.storedImageName != null }
             val d = host.loadedData
             if (d == null || d.currentEnd.end.id != p.endId) {
-                showOtherEnd(d, p.endId, attached)
+                showOtherEnd(d, p.endId, attached, p.photos.size)
                 done = true
                 return
             }
@@ -406,7 +441,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
             // The end on screen may have changed while the scan ran.
             val now = host.loadedData
             if (now == null || now.currentEnd.end.id != p.endId) {
-                showOtherEnd(now, p.endId, attached)
+                showOtherEnd(now, p.endId, attached, p.photos.size)
                 done = true
                 return
             }
@@ -514,7 +549,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                                 throw e
                             }
                         }
-                        endDAO.loadEndImages(endId)
+                        IMAGE_READS.incrementAndGet() to endDAO.loadEndImages(endId)
                     } catch (e: Exception) {
                         Timber.e(e, "Could not attach the scan photo to end $endId")
                         null
@@ -524,7 +559,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                     }
                 }
             } ?: return@withContext false
-            refreshImages(endId, images)
+            refreshImages(endId, images.second, images.first)
             true
         }
         return if (attached) name else null
@@ -534,11 +569,51 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
      * Gives the in-memory end [endId], wherever it is in the training, the images from the
      * database: the gallery writes this list back as the truth.
      */
-    private fun refreshImages(endId: Long, images: List<EndImage>) {
-        val d = host.loadedData ?: return
+    private fun refreshImages(endId: Long, images: List<EndImage>, read: Long) {
+        val d = host.loadedData
+        if (d == null) {
+            staleImageEnds += endId
+            return
+        }
+        // Two reads may come back out of order; the later one knows every image of the earlier.
+        if (read <= (imagesApplied[endId] ?: 0L)) return
+        imagesApplied[endId] = read
         val end = d.training.rounds.flatMap { it.ends }.firstOrNull { it.end.id == endId } ?: return
         end.images = images.toMutableList()
         if (d.currentEnd.end.id == endId) host.onImagesChanged()
+    }
+
+    /**
+     * Makes sure the in-memory ends know every image attached here, once the training is
+     * loaded: the ends attached to before it was there, and the pending scan's end whenever
+     * a new load arrives (it may have been read before an insert, e.g. right after a
+     * process death). Otherwise a gallery edit would write the stale list back and drop
+     * the image.
+     */
+    private fun syncImages() {
+        val d = host.loadedData ?: return
+        val ends = staleImageEnds.toMutableSet()
+        staleImageEnds.clear()
+        if (d !== syncedData) {
+            syncedData = d
+            pending?.takeIf { p -> p.photos.any { it.storedImageName != null } }?.let { ends += it.endId }
+        }
+        if (ends.isEmpty()) return
+        activity.lifecycleScope.launch {
+            for (endId in ends) {
+                val read = withContext(Dispatchers.IO) {
+                    STORE_LOCK.withLock {
+                        try {
+                            IMAGE_READS.incrementAndGet() to endDAO.loadEndImages(endId)
+                        } catch (e: Exception) {
+                            Timber.e(e, "Could not read the images of end $endId")
+                            null
+                        }
+                    }
+                } ?: continue
+                refreshImages(endId, read.second, read.first)
+            }
+        }
     }
 
     private fun enter(shots: List<Shot>, endId: Long) {
@@ -556,15 +631,15 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         host.enterShots(u.shots, u.exact)
     }
 
-    private fun showOtherEnd(data: LoaderResult?, endId: Long, attached: Boolean) {
+    private fun showOtherEnd(data: LoaderResult?, endId: Long, attached: Boolean, photos: Int) {
         val number = data?.training?.rounds
             ?.flatMap { it.ends }
             ?.firstOrNull { it.end.id == endId }
             ?.end?.index?.plus(1)
-        val text = if (number != null) {
-            activity.getString(if (attached) R.string.scan_other_end else R.string.scan_other_end_not_attached, number)
-        } else {
-            activity.getString(R.string.scan_end_gone)
+        val text = when {
+            number == null -> activity.getString(R.string.scan_end_gone)
+            attached -> activity.resources.getQuantityString(R.plurals.scan_other_end, photos, number, photos)
+            else -> activity.getString(R.string.scan_other_end_not_attached, number)
         }
         snackbar(text).show()
     }
@@ -657,6 +732,9 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
 
         /** One attach at a time in the whole process, see [attach]. */
         val STORE_LOCK = Mutex()
+
+        /** Numbers the image reads made under [STORE_LOCK], so a later read always wins. */
+        val IMAGE_READS = AtomicLong()
     }
 }
 
@@ -680,6 +758,35 @@ internal fun resumeStep(p: PendingScan): ResumeStep = when {
     p.capturing -> ResumeStep.CAPTURE_DIALOG
     p.candidates != null -> ResumeStep.CHOOSE_FACE
     else -> ResumeStep.EVALUATE
+}
+
+/** What the answer to the camera permission leads to. */
+internal enum class PermissionStep {
+    /** A new scan: asked from the menu or Retake. */
+    START_SCAN,
+
+    /** "Another photo" of the scan with photographs, granted. */
+    OPEN_CAMERA,
+
+    /** "Another photo" denied (or no more allowed): back to the dialog, the photographs stay. */
+    CAPTURE_DIALOG,
+
+    /** Denied for a new scan: nothing, as before. */
+    NOTHING
+}
+
+/**
+ * A scan still taking photographs with some already there asked for "Another photo";
+ * anything else asked for a new scan.
+ */
+internal fun afterPermission(p: PendingScan?, granted: Boolean): PermissionStep {
+    val continuing = p != null && p.capturing && p.photos.isNotEmpty()
+    return when {
+        continuing && granted && offersAnotherPhoto(p!!) -> PermissionStep.OPEN_CAMERA
+        continuing -> PermissionStep.CAPTURE_DIALOG
+        granted -> PermissionStep.START_SCAN
+        else -> PermissionStep.NOTHING
+    }
 }
 
 /** The dialog "Photo N taken" offers "Another photo" below the limit only (design decision 1). */

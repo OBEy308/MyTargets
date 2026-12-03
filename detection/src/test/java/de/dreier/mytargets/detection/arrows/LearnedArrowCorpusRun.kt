@@ -78,6 +78,7 @@ class LearnedArrowCorpusRun {
         val truths = ArrayList<TruthDiagnosis>()
         val photos = ArrayList<PhotoDiagnosis>()
         val outcomes = ArrayList<EntryOutcome>()
+        val homographies = LinkedHashMap<String, List<Double>>()
 
         val outOfScope = ArrowCorpusRuns.forEachInScope(dirs, "learned-arrows") { photo ->
             val entry = photo.entry
@@ -90,6 +91,7 @@ class LearnedArrowCorpusRun {
             photos += measured.photo
             outcomes += measured.outcome
             if (analysis is LearnedAnalysis.Analysed) {
+                homographies[entry.imageName] = CorpusPhotos.values(analysis.registration.imageToTarget)
                 val reference = entry.registration?.imageToTarget
                 if (reference != null) {
                     CorpusPhotos.writeRectified(
@@ -121,6 +123,14 @@ class LearnedArrowCorpusRun {
                 ArrowReport.pinsSection(ArrowBounds.pinsFor(measurement, worstBudget))
         )
         println("Learned arrow report: ${report.absolutePath}")
+        // The app's own imageToTarget per registered photograph, for the corpus
+        // tools (learn/fuse.py --homographies: several views of an end laid on
+        // top of each other the way the app would rectify them).
+        File(dirs.reportDir, "learned-homographies.json").writeText(
+            homographies.entries.joinToString(",\n", "{\n", "\n}\n") { (name, h) ->
+                "  \"$name\": [${h.joinToString(", ")}]"
+            }
+        )
 
         // Checked after writing, so a failing run still leaves its report.
         val broken = ArrowBounds.violations(measurement, PINS)
@@ -350,7 +360,15 @@ class LearnedArrowCorpusRun {
          * goes from 337 to 382 matched at 14 false positives either way, ring
          * values 232 of 236; the median error bound rises from 0.0064 to
          * 0.0084. Frontal: 661 of 955 at 50 false positives, the hall 69.4 %.
+         *
+         * Set again on 2026-12-03 (corpus 67f56e3, the hall series of 1. and
+         * 2.12., which r6 never saw): two of its 77 views are leicht-schraeg
+         * (17 and 19 degrees), so the group grows to 94 photographs and 536
+         * hits, 389 matched at 15 false positives, ring values 239 of 243.
+         * Frontal: 995 of 1380 at 71 false positives. The new series on their
+         * own, with the app's registration: 1.12. 82 of 100 at 4, 2.12. 204 of
+         * 264 at 12.
          */
-        val PINS = ArrowPins(photographs = 92, listed = 527, matched = 382, falsePositives = 14, correctScores = 232, comparableScores = 236, medianErrorBound = 0.008382, p95ErrorBound = 0.017840)
+        val PINS = ArrowPins(photographs = 94, listed = 536, matched = 389, falsePositives = 15, correctScores = 239, comparableScores = 243, medianErrorBound = 0.008383, p95ErrorBound = 0.017828)
     }
 }

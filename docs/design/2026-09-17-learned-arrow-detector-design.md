@@ -504,3 +504,50 @@ Alle 12 Ansichten registrieren die gemeinte Auflage, obwohl links eine
 Nachbarauflage angeschnitten ist; die Pins ändern sich nur in den Zählungen
 (RealCorpusTest 323/316/7, FootPoint 307, Roll 262 Ansichten/240 verankert,
 Spreizungen unverändert), die schräge Gruppe bleibt, wie sie war.
+
+## Nachtrag 2026-12-03: Hallenserien vom 1. und 2.12., mehrere Fotos je Passe
+
+Am 1. und 2.12.2026 wurde wieder jede Passe in der App mit r6 gescannt und
+nicht korrigiert, diesmal **jede Passe aus zwei bis drei Positionen**
+fotografiert (77 Fotos, 36 Passen, Korpus-Commit 67f56e3, 0,9 bis 18,7 Grad,
+zwei Ansichten leicht schräg). r6 hat beide Tage nicht gesehen.
+
+| Messung | gefunden | Fehlfunde |
+|---|---|---|
+| Scan in der App, 1.12. | 34 / 47 | 5, meist auf Schäften |
+| Scan in der App, 2.12. | 100 / 120 | 2 |
+| Korpuslauf je Kamerafoto, 1.12. | 82 / 100 | 4 auf 17 Ansichten |
+| Korpuslauf je Kamerafoto, 2.12. | 204 / 264 | 12 auf 60 Ansichten |
+
+Alle 77 Ansichten registrieren die gemeinte Auflage; die Pins ändern sich nur
+in den Zählungen (RealCorpusTest 401/393/8, FootPoint 384, Roll 339
+Ansichten/317 verankert bei unveränderten Spreizungen 5,1 und 4,6 Grad); die
+schräge Gruppe wächst um die zwei leicht schrägen Ansichten auf 94 Fotos.
+
+**Mehrere Fotos je Passe.** Weil jede Ansicht in denselben Auflagenrahmen
+entzerrt wird, lassen sich die Heatmaps des Modells über die Ansichten einer
+Passe mitteln, bevor die Spitzen gesucht werden: eine Spitze liegt aus jeder
+Kameraposition an derselben Stelle, ein Schaft oder eine Befiederung wandert
+mit. Gemessen mit `learn/fuse.py` im Korpus auf den drei Serien, die r6 nicht
+kennt (27.11., 1.12., 2.12.: 44 Passen, 89 Ansichten, 39 Passen mit zwei oder
+mehr, 214 Pfeile), je Passe gegen die Wahrheit der Passe. Die Ansichten sind
+dabei **mit der Registrierung der App** entzerrt (`learned-homographies.json`,
+das `LearnedArrowCorpusRun` jetzt mitschreibt), Rollanker eingeschlossen:
+
+| Verfahren | Schwelle | gefunden | Fehlfunde je Passe |
+|---|---|---|---|
+| eine Ansicht (heute) | 0,08 | 77,3 % | 0,94 |
+| eine Ansicht | 0,12 | 71,2 % | 0,53 |
+| Heatmaps gemittelt | 0,08 | **82,7 %** | **0,55** |
+| Heatmaps gemittelt | 0,12 | 76,2 % | 0,25 |
+| Vereinigung der Funde | 0,08 | 80,4 % | 0,89 |
+| nur Funde aus zwei Ansichten | 0,08 | 71,5 % | 0,45 |
+
+Bei gleich vielen Fehlfunden findet das Mittel rund elf Punkte mehr als eine
+Ansicht, bei gleicher Trefferquote mit einem Viertel der Fehlfunde. Mit den
+Homographien aus den Sidecars statt denen der App sind es 81,8 % bei 0,45
+Fehlfunden; die Registrierung der App kostet also fast nichts. Die Zahlen hier
+zählen Fehlfunde anders als der Korpuslauf (jeder Peak über der Schwelle bis
+zur Pfeilzahl, auch außerhalb der Auflage); verglichen wird nur innerhalb
+derselben Tabelle. Offen für die App: der Ablauf mit einem zweiten Foto, die
+doppelte Rechenzeit, und was geschieht, wenn eine Aufnahme nicht registriert.

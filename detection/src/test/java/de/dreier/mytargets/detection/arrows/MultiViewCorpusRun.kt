@@ -41,6 +41,10 @@ import java.util.Locale
  * is matched against the truth of the end (shared by its views, so the first
  * view's). An end with no registered view counts with nothing found.
  *
+ * Single views are matched against the carried truth of the end, without
+ * `truthInView` and the roll, so the single number can come out slightly
+ * lower than [LearnedArrowCorpusRun]'s per-view matching.
+ *
  * The model r6 trained on every photograph here except the hall series of
  * 27.11., 1.12. and 2.12.; only those three measure the gain, the rest is a
  * regression guard.
@@ -139,6 +143,13 @@ class MultiViewCorpusRun {
             } finally {
                 image.release()
             }
+        }
+
+        // The averaged find is judged once, against the first view, with its
+        // forgiveness for unresolved arrows; the single views each use their own.
+        check(end.all { it.unresolvedArrows == end.first().unresolvedArrows }) {
+            "${end.first().imageName}: the views of the end list different unresolvedArrows " +
+                end.joinToString { "${it.imageName}=${it.unresolvedArrows}" }
         }
 
         // All views, heatmaps averaged; each view brings its own intrinsics.

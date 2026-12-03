@@ -34,11 +34,12 @@ internal object CorpusEnds {
         }
 
     /**
-     * [entries] grouped into ends; only ends of at least two views, each
-     * ordered by `imageName`, the ends ordered by their first `imageName`.
+     * [entries] grouped into ends: the same date (`imageName.take(10)`) and
+     * the same truth. Only ends of at least two views, each ordered by
+     * `imageName`, the ends ordered by their first `imageName`.
      */
     fun groups(entries: List<CorpusEntry>): List<List<CorpusEntry>> =
-        entries.groupBy { endKey(it) }.values
+        entries.groupBy { it.imageName.take(10) + "|" + endKey(it) }.values
             .filter { it.size >= 2 }
             .map { end -> end.sortedBy { it.imageName } }
             .sortedBy { it.first().imageName }

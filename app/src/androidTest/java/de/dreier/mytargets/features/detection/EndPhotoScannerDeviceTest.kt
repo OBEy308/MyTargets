@@ -76,7 +76,7 @@ class EndPhotoScannerDeviceTest {
     fun scansTheCorpusPhotoLikeThePc(): Unit = runBlocking {
         val photo = corpusPhoto()
         val started = SystemClock.elapsedRealtime()
-        val outcome = scanner.scan(photo, waFull, 6)
+        val outcome = scanner.scan(listOf(photo), waFull, 6)
         val millis = SystemClock.elapsedRealtime() - started
         Log.i(TAG, "scan of $VIEW took $millis ms (first call includes loading), native heap ${Debug.getNativeHeapAllocatedSize() shr 20} MB")
 
@@ -98,7 +98,7 @@ class EndPhotoScannerDeviceTest {
         }
 
         val again = SystemClock.elapsedRealtime()
-        scanner.scan(photo, waFull, 6)
+        scanner.scan(listOf(photo), waFull, 6)
         Log.i(TAG, "second scan took ${SystemClock.elapsedRealtime() - again} ms, native heap ${Debug.getNativeHeapAllocatedSize() shr 20} MB")
     }
 
@@ -121,7 +121,7 @@ class EndPhotoScannerDeviceTest {
         grey.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         bitmap.recycle()
 
-        val outcome = scanner.scan(grey, waFull, 6)
+        val outcome = scanner.scan(listOf(grey), waFull, 6)
 
         assertThat(outcome).isInstanceOf(ScanOutcome.Detected::class.java)
         assertThat((outcome as ScanOutcome.Detected).result.failure).isEqualTo(DetectionFailure.FACE_NOT_FOUND)
@@ -132,14 +132,14 @@ class EndPhotoScannerDeviceTest {
     fun aFileThatIsNoImageIsUnreadable() = runBlocking {
         val text = File(context.cacheDir, "not-an-image.jpg").apply { writeText("not an image") }
 
-        assertThat(scanner.scan(text, waFull, 6)).isInstanceOf(ScanOutcome.PhotoUnreadable::class.java)
+        assertThat(scanner.scan(listOf(text), waFull, 6)).isInstanceOf(ScanOutcome.PhotoUnreadable::class.java)
     }
 
     @Test
     fun anotherFaceIsUnsupported() = runBlocking {
         val threeSpot = Target(WAVertical3Spot.ID, 0)
 
-        assertThat(scanner.scan(File("unused.jpg"), threeSpot, 3)).isSameInstanceAs(ScanOutcome.Unsupported)
+        assertThat(scanner.scan(listOf(File("unused.jpg")), threeSpot, 3)).isSameInstanceAs(ScanOutcome.Unsupported)
     }
 
     @Test
@@ -148,7 +148,7 @@ class EndPhotoScannerDeviceTest {
         val started = SystemClock.elapsedRealtime()
 
         // Every method runs in its own process, so this call has to load the model first.
-        val outcome = withTimeoutOrNull(CANCEL_AFTER_MS) { scanner.scan(photo, waFull, 6) }
+        val outcome = withTimeoutOrNull(CANCEL_AFTER_MS) { scanner.scan(listOf(photo), waFull, 6) }
 
         val millis = SystemClock.elapsedRealtime() - started
         Log.i(TAG, "scan cancelled after $CANCEL_AFTER_MS ms returned after $millis ms")
@@ -156,7 +156,24 @@ class EndPhotoScannerDeviceTest {
         // Loading takes about 0.2 s and decoding 0.1 s on the S25 (2026-11-26), the forward pass
         // alone 2.6 s: 100 ms cancels during loading; 300 ms raced the start of the forward pass.
         assertThat(millis).isLessThan(2500L)
-        assertThat(scanner.scan(photo, waFull, 6)).isInstanceOf(ScanOutcome.Detected::class.java)
+        assertThat(scanner.scan(listOf(photo), waFull, 6)).isInstanceOf(ScanOutcome.Detected::class.java)
+    }
+
+    @Test
+    fun twoIdenticalPhotographsGiveTheShotsOfOne(): Unit = runBlocking {
+        val photo = corpusPhoto()
+        val one = scanner.scan(listOf(photo), waFull, 6) as ScanOutcome.Detected
+        val started = SystemClock.elapsedRealtime()
+        val two = scanner.scan(listOf(photo, photo), waFull, 6) as ScanOutcome.Detected
+        Log.i(TAG, "scan of two identical photographs took ${SystemClock.elapsedRealtime() - started} ms")
+
+        assertThat(two.viewsUsed).isEqualTo(2)
+        assertThat(two.result.failure).isNull()
+        assertThat(two.result.shots).hasSize(one.result.shots.size)
+        for (shot in one.result.shots) {
+            val nearest = two.result.shots.minOf { hypot(it.x - shot.x, it.y - shot.y) }
+            assertWithMessage("a shot near (${shot.x}, ${shot.y})").that(nearest).isAtMost(1e-4f)
+        }
     }
 
     private companion object {

@@ -142,7 +142,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     private fun openCamera() {
         val d = host.loadedData ?: return
         // Fixed before the camera opens: after a process death the end would be unknown.
-        pending = PendingScan(endId = d.currentEnd.end.id, originalPath = null, storedImageName = null)
+        pending = PendingScan(endId = d.currentEnd.end.id, photos = emptyList(), capturing = true)
         try {
             EasyImage.openCameraForImage(activity, 0)
         } catch (e: ActivityNotFoundException) {
@@ -161,7 +161,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                     photo.delete()
                     return
                 }
-                pending = p.copy(originalPath = photo.path)
+                pending = p.withPhoto(photo.path)
             }
 
             override fun onCanceled(source: EasyImage.ImageSource?, type: Int) {
@@ -186,7 +186,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
      */
     fun resume() {
         val p = pending ?: return
-        val path = p.originalPath ?: return
+        val path = p.photos.firstOrNull()?.originalPath ?: return
         if (current != null || choosing || host.loadedData == null) return
         val original = File(path)
         if (!original.exists()) {
@@ -232,7 +232,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         run.cancelledByUser = true
         run.job.cancel()
         // At once, not in the run's finally: a resume() before that must not start this photo again.
-        if (pending?.originalPath == run.originalPath) pending = null
+        if (pending?.firstPath == run.originalPath) pending = null
         // A new scan may start at once; this run cleans up when its current step returns.
         current = null
     }
@@ -242,27 +242,27 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         var choice: PendingScan? = null
         try {
             var p = start
-            if (p.storedImageName == null) {
+            if (p.photos.single().storedImageName == null) {
                 val name = attach(original, p.endId)
                 currentCoroutineContext().ensureActive()
                 if (name != null) {
-                    p = p.copy(storedImageName = name)
-                    if (pending?.originalPath == p.originalPath) pending = p
+                    p = p.withStored(original.path, name)
+                    if (pending?.firstPath == p.firstPath) pending = p
                 }
             }
             val d = host.loadedData
             if (d == null || d.currentEnd.end.id != p.endId) {
-                showOtherEnd(d, p.endId, attached = p.storedImageName != null)
+                showOtherEnd(d, p.endId, attached = p.photos.single().storedImageName != null)
                 done = true
                 return
             }
             val round = d.currentRound.round
             val outcome = EndPhotoScanner.get(activity)
-                .scan(listOf(original), round.target, round.shotsPerEnd, p.faceHint, hintIndex = if (p.faceHint != null) 0 else null)
+                .scan(listOf(original), round.target, round.shotsPerEnd, p.faceHint, hintIndex = p.hintIndex)
             // The end on screen may have changed while the scan ran.
             val now = host.loadedData
             if (now == null || now.currentEnd.end.id != p.endId) {
-                showOtherEnd(now, p.endId, attached = p.storedImageName != null)
+                showOtherEnd(now, p.endId, attached = p.photos.single().storedImageName != null)
                 done = true
                 return
             }
@@ -271,7 +271,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
             if (message is ScanMessage.ChooseFace) {
                 // Not done: the original stays for the second scan (face-choice design).
                 val open = p.copy(candidates = message.candidates, faceHint = null)
-                if (pending?.originalPath == p.originalPath) {
+                if (pending?.firstPath == p.firstPath) {
                     pending = open
                     choice = open
                 }
@@ -283,7 +283,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         } finally {
             if (done || run.cancelledByUser) {
                 original.delete()
-                if (pending?.originalPath == original.path) pending = null
+                if (pending?.firstPath == original.path) pending = null
             }
             // Otherwise the activity is going away: the saved pending scan starts the run again.
             run.dialog.dismiss()
@@ -302,14 +302,14 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
             onChosen = { tap ->
                 choosing = false
                 val now = pending
-                if (now != null && now.originalPath == p.originalPath) {
-                    pending = now.copy(candidates = null, faceHint = tap)
+                if (now != null && now.firstPath == p.firstPath) {
+                    pending = now.copy(candidates = null, faceHint = tap, hintIndex = 0)
                     resume()
                 }
             },
             onCancel = {
                 choosing = false
-                if (pending?.originalPath == p.originalPath) pending = null
+                if (pending?.firstPath == p.firstPath) pending = null
                 original.delete()
                 show(ScanMessage.FaceMismatch, host.loadedData?.currentRound?.round?.target?.name ?: "")
             }
@@ -475,3 +475,6 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         val STORE_LOCK = Mutex()
     }
 }
+
+/** The one photograph of today's single-photo flow; null while the camera is open. */
+private val PendingScan.firstPath: String? get() = photos.firstOrNull()?.originalPath

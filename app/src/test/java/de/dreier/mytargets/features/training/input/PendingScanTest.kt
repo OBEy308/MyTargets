@@ -25,7 +25,7 @@ import kotlin.test.assertNull
 class PendingScanTest {
 
     private fun roundTrip(candidates: List<FaceCandidate>?): List<FaceCandidate>? {
-        val p = PendingScan(endId = 7L, originalPath = "/x.jpg", storedImageName = "s.jpg", candidates = candidates)
+        val p = PendingScan(endId = 7L, photos = listOf(PendingPhoto("/x.jpg", "s.jpg")), capturing = false, candidates = candidates)
         return PendingScan.candidatesOf(p.candidateValues())
     }
 
@@ -53,5 +53,30 @@ class PendingScanTest {
             FaceCandidate(Vec2(0.8, 0.5), 0.031)
         )
         assertEquals(three, roundTrip(three))
+    }
+
+    private val empty = PendingScan(endId = 7L, photos = emptyList(), capturing = true)
+
+    @Test
+    fun withPhotoAppendsAndStopsCapturing() {
+        val p = empty.withPhoto("/a.jpg").withPhoto("/b.jpg")
+        assertEquals(listOf(PendingPhoto("/a.jpg", null), PendingPhoto("/b.jpg", null)), p.photos)
+        assertEquals(false, p.capturing)
+    }
+
+    @Test
+    fun withStoredNamesOnlyThatPhoto() {
+        val p = empty.withPhoto("/a.jpg").withPhoto("/b.jpg").withStored("/b.jpg", "s-b.jpg")
+        assertEquals(listOf(PendingPhoto("/a.jpg", null), PendingPhoto("/b.jpg", "s-b.jpg")), p.photos)
+    }
+
+    @Test
+    fun fullAtSix() {
+        var p = empty
+        for (i in 1..5) p = p.withPhoto("/$i.jpg")
+        assertEquals(false, p.full)
+        p = p.withPhoto("/6.jpg")
+        assertEquals(true, p.full)
+        assertEquals(6, PendingScan.MAX_PHOTOS)
     }
 }

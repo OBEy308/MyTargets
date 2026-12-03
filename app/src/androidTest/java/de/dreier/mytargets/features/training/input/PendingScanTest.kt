@@ -18,6 +18,7 @@ package de.dreier.mytargets.features.training.input
 import android.os.Bundle
 import android.os.Parcel
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.dreier.mytargets.detection.geometry.Vec2
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,16 +28,53 @@ class PendingScanTest {
 
     @Test
     fun aScanWithTheCameraOpenSurvivesTheBundle() {
-        val scan = PendingScan(endId = 42, originalPath = null, storedImageName = null)
+        val scan = PendingScan(endId = 42, photos = emptyList(), capturing = true)
 
         assertThat(PendingScan.fromBundle(throughParcel(scan.toBundle()))).isEqualTo(scan)
     }
 
     @Test
     fun aScanWithPhotoAndStoredCopySurvivesTheBundle() {
-        val scan = PendingScan(endId = 42, originalPath = "/data/cache/EasyImage/a.jpg", storedImageName = "scan-a.jpg")
+        val scan = PendingScan(endId = 42, photos = listOf(PendingPhoto("/data/cache/EasyImage/a.jpg", "scan-a.jpg")), capturing = false)
 
         assertThat(PendingScan.fromBundle(throughParcel(scan.toBundle()))).isEqualTo(scan)
+    }
+
+    @Test
+    fun capturingWithPhotosSurvivesTheBundle() {
+        val scan = PendingScan(
+            endId = 42,
+            photos = listOf(PendingPhoto("/a.jpg", "scan-a.jpg"), PendingPhoto("/b.jpg", null)),
+            capturing = true
+        )
+
+        assertThat(PendingScan.fromBundle(throughParcel(scan.toBundle()))).isEqualTo(scan)
+    }
+
+    @Test
+    fun hintIndexSurvivesTheBundle() {
+        val scan = PendingScan(
+            endId = 42,
+            photos = listOf(PendingPhoto("/a.jpg", null), PendingPhoto("/b.jpg", null)),
+            capturing = false,
+            faceHint = Vec2(0.4, 0.6),
+            hintIndex = 1
+        )
+
+        assertThat(PendingScan.fromBundle(throughParcel(scan.toBundle()))).isEqualTo(scan)
+    }
+
+    @Test
+    fun oldSingleKeysAreRead() {
+        val old = Bundle().apply {
+            putLong("end_id", 42)
+            putString("original_path", "/a.jpg")
+            putString("stored_image_name", "scan-a.jpg")
+        }
+
+        assertThat(PendingScan.fromBundle(old)).isEqualTo(
+            PendingScan(42, listOf(PendingPhoto("/a.jpg", "scan-a.jpg")), capturing = false)
+        )
     }
 
     @Test

@@ -58,10 +58,45 @@ class PendingScanTest {
     private val empty = PendingScan(endId = 7L, photos = emptyList(), capturing = true)
 
     @Test
-    fun withPhotoAppendsAndStopsCapturing() {
+    fun withPhotoAppendsAndKeepsCapturing() {
         val p = empty.withPhoto("/a.jpg").withPhoto("/b.jpg")
         assertEquals(listOf(PendingPhoto("/a.jpg", null), PendingPhoto("/b.jpg", null)), p.photos)
-        assertEquals(false, p.capturing)
+        assertEquals(true, p.capturing)
+        assertEquals(false, p.copy(capturing = false).withPhoto("/c.jpg").capturing)
+    }
+
+    @Test
+    fun keepingPresentWithAllThereIsUnchanged() {
+        val p = empty.withPhoto("/a.jpg").withPhoto("/b.jpg")
+        assertEquals(p, p.keepingPresent { true })
+        assertEquals(empty, empty.keepingPresent { false })
+    }
+
+    @Test
+    fun keepingPresentWithNoneLeftIsNull() {
+        assertNull(empty.withPhoto("/a.jpg").withPhoto("/b.jpg").keepingPresent { false })
+    }
+
+    @Test
+    fun keepingPresentRenumbersTheHint() {
+        val hint = Vec2(0.1, 0.2)
+        val p = empty.withPhoto("/a.jpg").withPhoto("/b.jpg").withPhoto("/c.jpg")
+            .copy(faceHint = hint, hintIndex = 2)
+        val kept = p.keepingPresent { it != "/a.jpg" }!!
+        assertEquals(listOf("/b.jpg", "/c.jpg"), kept.photos.map { it.originalPath })
+        assertEquals(hint, kept.faceHint)
+        assertEquals(1, kept.hintIndex)
+    }
+
+    @Test
+    fun keepingPresentDropsAChoiceOnAMissingPhoto() {
+        val p = empty.withPhoto("/a.jpg").withPhoto("/b.jpg")
+            .copy(candidates = listOf(FaceCandidate(Vec2(0.5, 0.5), 0.05)), hintIndex = 0)
+        val kept = p.keepingPresent { it != "/a.jpg" }!!
+        assertEquals(listOf("/b.jpg"), kept.photos.map { it.originalPath })
+        assertNull(kept.candidates)
+        assertNull(kept.faceHint)
+        assertNull(kept.hintIndex)
     }
 
     @Test

@@ -412,12 +412,27 @@
     </plurals>
     <string name="scan_replace">Replace</string>
     <string name="scan_progress">Detecting arrows…</string>
+    <string name="scan_progress_views">Evaluating %d photos…</string>
+    <string name="scan_photo_taken">Photo %d taken</string>
+    <string name="scan_evaluate">Evaluate</string>
+    <string name="scan_another_photo">Another photo</string>
+    <string name="scan_discard">Discard</string>
+    <plurals name="scan_discarded">
+        <item quantity="one">%d photo attached to the end, not evaluated</item>
+        <item quantity="other">%d photos attached to the end, not evaluated</item>
+    </plurals>
     <plurals name="scan_complete">
         <item quantity="one">%d arrow detected</item>
         <item quantity="other">%d arrows detected</item>
     </plurals>
-    <string name="scan_complete_views">%1$d arrows detected in %2$d photos</string>
-    <string name="scan_complete_views_partial">%1$d arrows detected in %2$d of %3$d photos</string>
+    <plurals name="scan_complete_views">
+        <item quantity="one">%1$d arrow detected in %2$d photos</item>
+        <item quantity="other">%1$d arrows detected in %2$d photos</item>
+    </plurals>
+    <plurals name="scan_complete_views_partial">
+        <item quantity="one">%1$d arrow detected in %2$d of %3$d photos</item>
+        <item quantity="other">%1$d arrows detected in %2$d of %3$d photos</item>
+    </plurals>
     <string name="scan_views_suffix">(from %d photos)</string>
     <string name="scan_views_suffix_partial">(from %1$d of %2$d photos)</string>
     <string name="scan_fewer">%1$d of %2$d arrows detected, please set the rest</string>

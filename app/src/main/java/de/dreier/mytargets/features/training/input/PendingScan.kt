@@ -28,11 +28,13 @@ data class PendingPhoto(val originalPath: String, val storedImageName: String?)
  *
  * @param endId the end the photographs belong to, fixed before the camera opens
  * @param photos the photographs taken so far, in order
- * @param capturing the camera is open or about to open for another photograph
+ * @param capturing photographs are being taken: the camera is open or the dialog
+ *   "Photo N taken" is up; false from "Auswerten" on
  * @param candidates non-null while the face choice is open: the discs offered
  *   (face-choice design); the originals are kept until the choice is made
  * @param faceHint the face the user tapped, relative to the photograph [hintIndex]
- * @param hintIndex the photograph the tap was made on; null without a tap
+ * @param hintIndex the photograph the face choice is open for, then the one the tap
+ *   was made on; null without either
  */
 data class PendingScan(
     val endId: Long,
@@ -44,9 +46,27 @@ data class PendingScan(
 ) {
     val full: Boolean get() = photos.size >= MAX_PHOTOS
 
-    /** A photograph arrived: appended, the camera is closed. */
+    /** A photograph arrived: appended; still capturing until "Auswerten". */
     fun withPhoto(path: String): PendingScan =
-        copy(photos = photos + PendingPhoto(path, null), capturing = false)
+        copy(photos = photos + PendingPhoto(path, null))
+
+    /**
+     * Only the photographs whose original is still [present]; null if none is left
+     * but there were some (a run finished after this state was saved). An open face
+     * choice or a hint on a dropped photograph goes with it, the rest is renumbered.
+     */
+    fun keepingPresent(present: (String) -> Boolean): PendingScan? {
+        val kept = photos.filter { present(it.originalPath) }
+        if (kept.size == photos.size) return this
+        if (kept.isEmpty()) return null
+        val hinted = hintIndex?.let { photos.getOrNull(it) }
+        val newIndex = hinted?.let { h -> kept.indexOf(h).takeIf { it >= 0 } }
+        return if (newIndex == null) {
+            copy(photos = kept, candidates = null, faceHint = null, hintIndex = null)
+        } else {
+            copy(photos = kept, hintIndex = newIndex)
+        }
+    }
 
     /** The 2048 px copy of the photograph at [path] hangs on the end. */
     fun withStored(path: String, name: String): PendingScan =

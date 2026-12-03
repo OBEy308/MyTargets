@@ -16,8 +16,10 @@
 package de.dreier.mytargets.features.training.input
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -42,6 +44,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,10 +55,12 @@ import timber.log.Timber
 import java.io.File
 
 /**
- * Scans the current end from a photo (app integration 8b): question, camera,
- * attaching the photo, the scan, entering and the message. The only state is
- * the [PendingScan]; a run cut off by rotation or process death starts again
- * from it, and attaching the photo is idempotent so that costs no second image.
+ * Scans the current end from one or more photographs (app integration 8b, multi-photo
+ * scan): question, then the camera in a loop with the dialog "Photo N taken" after
+ * each photograph, which is attached to the end at once; on "Auswerten" the scan
+ * under a wake lock, entering and the message. The only state is the [PendingScan];
+ * a dialog or run cut off by rotation or process death comes back from it, and
+ * attaching is idempotent so that costs no second image.
  */
 class EndScanFlow(private val activity: AppCompatActivity, private val host: Host) : DefaultLifecycleObserver {
 
@@ -79,8 +84,11 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         fun onImagesChanged()
     }
 
-    /** One run of store, check, scan, enter; [cancelledByUser] tells "Abbrechen" from the activity going away. */
-    private class Run(val dialog: MaterialDialog, val originalPath: String) {
+    /**
+     * One run of attach, check, scan, enter for the scan [key];
+     * [cancelledByUser] tells "Abbrechen" from the activity going away.
+     */
+    private class Run(val dialog: MaterialDialog, val key: String?) {
         lateinit var job: Job
         var cancelledByUser = false
     }
@@ -99,6 +107,15 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     private val chooser = FaceChooser(activity)
     /** The face chooser is on screen for [pending]. */
     private var choosing = false
+    /** The dialog "Photo N taken" is on screen for [pending]. */
+    private var captureDialog: MaterialDialog? = null
+    /** Photographs of [pending] are being attached; whoever started it shows what comes next. */
+    private var attaching = false
+    /**
+     * This activity sent the camera intent and has had no answer yet. Lost with a process
+     * death, rightly: the answer then comes before onResume and onLoadFinished.
+     */
+    private var cameraOpen = false
 
     fun restore(savedInstanceState: Bundle?) {
         pending = PendingScan.fromBundle(savedInstanceState?.getBundle(KEY_PENDING_SCAN))
@@ -112,6 +129,8 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
 
     fun onMenuSelected() {
         val d = host.loadedData ?: return
+        // A photograph is being attached; its dialog comes next.
+        if (attaching) return
         val set = d.currentEnd.shots.count { it.scoringRing != Shot.NOTHING_SELECTED }
         if (set == 0) {
             requestCamera()
@@ -127,89 +146,209 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     }
 
     fun onCameraPermissionResult(granted: Boolean) {
-        if (granted) openCamera()
+        if (granted) startScan()
     }
 
     private fun requestCamera() {
         // Without the runtime permission the capture intent throws a SecurityException.
         if (PermissionUtils.hasCameraPermission(activity)) {
-            openCamera()
+            startScan()
         } else {
             PermissionUtils.requestCameraPermission(activity)
         }
     }
 
-    private fun openCamera() {
+    /** A new scan of the end on screen, with no photograph yet. */
+    private fun startScan() {
         val d = host.loadedData ?: return
         // Fixed before the camera opens: after a process death the end would be unknown.
         pending = PendingScan(endId = d.currentEnd.end.id, photos = emptyList(), capturing = true)
+        openCamera()
+    }
+
+    /** Opens the camera for the next photograph of [pending]; the scan itself stays. */
+    private fun openCamera() {
         try {
             EasyImage.openCameraForImage(activity, 0)
+            cameraOpen = true
         } catch (e: ActivityNotFoundException) {
-            pending = null
             Toast.makeText(activity, R.string.no_camera_app, Toast.LENGTH_LONG).show()
+            backFromCamera()
         }
     }
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         EasyImage.handleActivityResult(requestCode, resultCode, data, activity, object : DefaultCallback() {
             override fun onImagesPicked(imageFiles: List<File>, source: EasyImage.ImageSource, type: Int) {
-                val photo = imageFiles.firstOrNull() ?: return
-                val p = pending
-                if (p == null) {
-                    // No end to put it on.
-                    photo.delete()
-                    return
-                }
-                pending = p.withPhoto(photo.path)
+                cameraOpen = false
+                val photo = imageFiles.firstOrNull() ?: return backFromCamera()
+                onPhoto(photo)
             }
 
             override fun onCanceled(source: EasyImage.ImageSource?, type: Int) {
+                cameraOpen = false
                 if (source == EasyImage.ImageSource.CAMERA_IMAGE) {
-                    EasyImage.lastlyTakenButCanceledPhoto(activity.applicationContext)?.delete()
+                    val left = EasyImage.lastlyTakenButCanceledPhoto(activity.applicationContext)
+                    // Never one of this scan's photographs, should the library still name it.
+                    if (left != null && pending?.photos?.none { it.originalPath == left.path } != false) left.delete()
                 }
-                pending = null
+                backFromCamera()
             }
 
             override fun onImagePickerError(e: Exception, source: EasyImage.ImageSource?, type: Int) {
+                cameraOpen = false
                 Timber.e(e, "The camera returned no usable picture")
-                pending = null
                 show(ScanMessage.PhotoUnreadable)
+                backFromCamera()
             }
         })
     }
 
+    /** The camera gave no photograph: the dialog again for the ones there are, else the scan ends as before. */
+    private fun backFromCamera() {
+        val p = pending ?: return
+        if (!p.capturing) return
+        if (p.photos.isEmpty()) pending = null else showCaptureDialog()
+    }
+
+    /** A photograph came back: append it, attach it at once (design decision 3), then the dialog. */
+    private fun onPhoto(photo: File) {
+        val p = pending
+        if (p != null && p.photos.any { it.originalPath == photo.path }) {
+            // The same result a second time: the photograph is there already.
+            showCaptureDialog()
+            return
+        }
+        if (p == null || !p.capturing || p.full) {
+            // No scan to put it on.
+            Timber.w("A photograph came back without a scan taking one, dropping it")
+            photo.delete()
+            return
+        }
+        val next = p.withPhoto(photo.path)
+        pending = next
+        attaching = true
+        activity.lifecycleScope.launch {
+            try {
+                val name = attach(photo, next.endId)
+                if (name != null) pending?.takeIf { it.key == next.key }?.let { pending = it.withStored(photo.path, name) }
+            } finally {
+                attaching = false
+            }
+            // Gone with the activity: the saved pending scan brings the dialog back.
+            if (isActive) showCaptureDialog()
+        }
+    }
+
+    /** The dialog "Photo N taken" for [pending]; it only shows the state, so it can come back any time. */
+    private fun showCaptureDialog() {
+        val p = pending ?: return
+        if (resumeStep(p) != ResumeStep.CAPTURE_DIALOG || captureDialog != null || attaching || cameraOpen) return
+        val key = p.key
+        val builder = MaterialDialog.Builder(activity)
+            .title(activity.getString(R.string.scan_photo_taken, p.photos.size))
+            .cancelable(false)
+            .positiveText(R.string.scan_evaluate)
+            .onPositive { _, _ ->
+                captureDialog = null
+                evaluate(key)
+            }
+            .negativeText(R.string.scan_discard)
+            .onNegative { _, _ ->
+                captureDialog = null
+                discard(key)
+            }
+        if (offersAnotherPhoto(p)) {
+            builder.neutralText(R.string.scan_another_photo)
+                .onNeutral { _, _ ->
+                    captureDialog = null
+                    anotherPhoto(key)
+                }
+        }
+        captureDialog = builder.show()
+    }
+
+    private fun capturingScan(key: String?): PendingScan? = pending?.takeIf { it.key == key && it.capturing }
+
+    private fun anotherPhoto(key: String?) {
+        val p = capturingScan(key) ?: return
+        if (offersAnotherPhoto(p)) openCamera() else showCaptureDialog()
+    }
+
+    private fun evaluate(key: String?) {
+        val p = capturingScan(key) ?: return
+        pending = p.copy(capturing = false)
+        resume()
+    }
+
+    /** Ends the scan without evaluating; the photographs stay on the end, only the originals go. */
+    private fun discard(key: String?) {
+        val p = capturingScan(key) ?: return
+        attaching = true
+        activity.lifecycleScope.launch {
+            // Normally all attached already; not after a process death between photograph and attach.
+            val stored = try {
+                attachMissing(p)
+            } finally {
+                attaching = false
+            }
+            // Gone with the activity: the saved pending scan asks again; keep the originals until then.
+            if (!isActive) return@launch
+            stored.photos.forEach { File(it.originalPath).delete() }
+            if (pending?.key == key) pending = null
+            val count = stored.photos.count { it.storedImageName != null }
+            snackbar(activity.resources.getQuantityString(R.plurals.scan_discarded, count, count)).show()
+        }
+    }
+
     /**
-     * Starts the run once the photo is there and the training is loaded; called
-     * at the end of onLoadFinished and from onResume. Does nothing while a run
-     * is going.
+     * Brings back what [pending] stands for once the training is loaded: the dialog
+     * "Photo N taken" (rotation, process death), the face chooser, or the run after
+     * "Auswerten". Called at the end of onLoadFinished and from onResume. Does
+     * nothing while a run, a dialog, an attach or the camera is going.
      */
     fun resume() {
-        val p = pending ?: return
-        val path = p.photos.firstOrNull()?.originalPath ?: return
-        if (current != null || choosing || host.loadedData == null) return
-        val original = File(path)
-        if (!original.exists()) {
+        val saved = pending ?: return
+        if (current != null || choosing || attaching || cameraOpen || captureDialog != null) return
+        if (host.loadedData == null) return
+        // The camera is open or about to open (the permission answer comes before onResume).
+        if (resumeStep(saved) == ResumeStep.WAIT_FOR_CAMERA) return
+        val p = saved.keepingPresent { File(it).exists() }
+        if (p == null) {
             // A run finished after this state was saved (e.g. home during the scan, then process death).
-            Timber.i("Pending scan of end ${p.endId} has no photo any more, dropping it")
+            Timber.i("Pending scan of end ${saved.endId} has no photo any more, dropping it")
             pending = null
             return
         }
-        if (p.candidates != null) {
+        if (p != saved) {
+            Timber.w("Pending scan of end ${p.endId}: ${saved.photos.size - p.photos.size} originals gone, going on without")
+            pending = p
+        }
+        when (resumeStep(p)) {
+            ResumeStep.WAIT_FOR_CAMERA -> Unit
+            ResumeStep.CAPTURE_DIALOG -> showCaptureDialog()
             // The face choice was open when the activity went away: ask again, no new scan.
-            chooseFace(p, original)
-            return
+            ResumeStep.CHOOSE_FACE -> chooseFace(p)
+            ResumeStep.EVALUATE -> startRun(p)
+        }
+    }
+
+    private fun startRun(p: PendingScan) {
+        val text = if (p.photos.size > 1) {
+            activity.getString(R.string.scan_progress_views, p.photos.size)
+        } else {
+            activity.getString(R.string.scan_progress)
         }
         val dialog = MaterialDialog.Builder(activity)
-            .content(R.string.scan_progress)
+            .content(text)
             .progress(true, 0)
             .cancelable(false)
             .negativeText(android.R.string.cancel)
             .onNegative { _, _ -> cancelByUser() }
             .show()
-        val run = Run(dialog, original.path)
+        val run = Run(dialog, p.key)
         current = run
-        run.job = activity.lifecycleScope.launch { execute(p, original, run) }
+        run.job = activity.lifecycleScope.launch { execute(p, run) }
     }
 
     /** The end on screen changes: the scan's Undo no longer applies. */
@@ -222,7 +361,9 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     override fun onDestroy(owner: LifecycleOwner) {
         // The job dies with the activity; its dialog must not leak the window.
         current?.dialog?.dismiss()
-        // Without an answer: the pending scan brings the choice back.
+        // Without an answer: the pending scan brings the dialog or the choice back.
+        captureDialog?.dismiss()
+        captureDialog = null
         chooser.dismiss()
         choosing = false
     }
@@ -231,47 +372,54 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         val run = current ?: return
         run.cancelledByUser = true
         run.job.cancel()
-        // At once, not in the run's finally: a resume() before that must not start this photo again.
-        if (pending?.firstPath == run.originalPath) pending = null
+        // At once, not in the run's finally: a resume() before that must not start this scan again.
+        if (pending?.key == run.key) pending = null
         // A new scan may start at once; this run cleans up when its current step returns.
         current = null
     }
 
-    private suspend fun execute(start: PendingScan, original: File, run: Run) {
+    private suspend fun execute(start: PendingScan, run: Run) {
+        // The screen may go off in the pocket; the run goes on (design decision 4).
+        val wakeLock = (activity.getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+            .apply {
+                setReferenceCounted(false)
+                acquire(WAKE_LOCK_TIMEOUT_MS)
+            }
+        val originals = start.photos.map { File(it.originalPath) }
         var done = false
         var choice: PendingScan? = null
         try {
-            var p = start
-            if (p.photos.single().storedImageName == null) {
-                val name = attach(original, p.endId)
-                currentCoroutineContext().ensureActive()
-                if (name != null) {
-                    p = p.withStored(original.path, name)
-                    if (pending?.firstPath == p.firstPath) pending = p
-                }
-            }
+            // Every photograph hangs on the end before anything else, even if cancelled meanwhile.
+            val p = attachMissing(start)
+            currentCoroutineContext().ensureActive()
+            val attached = p.photos.all { it.storedImageName != null }
             val d = host.loadedData
             if (d == null || d.currentEnd.end.id != p.endId) {
-                showOtherEnd(d, p.endId, attached = p.photos.single().storedImageName != null)
+                showOtherEnd(d, p.endId, attached)
                 done = true
                 return
             }
             val round = d.currentRound.round
             val outcome = EndPhotoScanner.get(activity)
-                .scan(listOf(original), round.target, round.shotsPerEnd, p.faceHint, hintIndex = p.hintIndex)
+                .scan(originals, round.target, round.shotsPerEnd, p.faceHint, hintIndex = p.hintIndex)
             // The end on screen may have changed while the scan ran.
             val now = host.loadedData
             if (now == null || now.currentEnd.end.id != p.endId) {
-                showOtherEnd(now, p.endId, attached = p.photos.single().storedImageName != null)
+                showOtherEnd(now, p.endId, attached)
                 done = true
                 return
             }
             val report = ScanApplication.apply(outcome, now.currentEnd.shots, host::zoneAt)
             val message = report.message
             if (message is ScanMessage.ChooseFace) {
-                // Not done: the original stays for the second scan (face-choice design).
-                val open = p.copy(candidates = message.candidates, faceHint = null)
-                if (pending?.firstPath == p.firstPath) {
+                // Not done: the originals stay for the second scan (face-choice design).
+                val open = p.copy(
+                    candidates = message.candidates,
+                    faceHint = null,
+                    hintIndex = message.view.coerceIn(p.photos.indices)
+                )
+                if (pending?.key == p.key) {
                     pending = open
                     choice = open
                 }
@@ -281,39 +429,63 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
             show(report.message, round.target.name)
             done = true
         } finally {
+            if (wakeLock.isHeld) wakeLock.release()
             if (done || run.cancelledByUser) {
-                original.delete()
-                if (pending?.firstPath == original.path) pending = null
+                // Only now: attachMissing ran to its end before anything could set either.
+                originals.forEach { it.delete() }
+                if (pending?.key == start.key) pending = null
             }
             // Otherwise the activity is going away: the saved pending scan starts the run again.
             run.dialog.dismiss()
             if (current === run) current = null
             val open = choice
-            if (open != null && !run.cancelledByUser && pending === open) chooseFace(open, original)
+            if (open != null && !run.cancelledByUser && pending === open) chooseFace(open)
         }
     }
 
-    /** Shows the face chooser for [p]; a tap scans again with that hint, Abbrechen ends like a mismatch. */
-    private fun chooseFace(p: PendingScan, original: File) {
+    /**
+     * Shows the face chooser for the photograph `hintIndex` of [p]; a tap scans again with
+     * that hint on that photograph, Abbrechen ends like a mismatch.
+     */
+    private fun chooseFace(p: PendingScan) {
         val candidates = p.candidates ?: return
+        if (p.photos.isEmpty()) return
+        val view = (p.hintIndex ?: 0).coerceIn(p.photos.indices)
         choosing = true
         chooser.show(
-            original, candidates,
+            File(p.photos[view].originalPath), candidates,
             onChosen = { tap ->
                 choosing = false
                 val now = pending
-                if (now != null && now.firstPath == p.firstPath) {
-                    pending = now.copy(candidates = null, faceHint = tap, hintIndex = 0)
+                if (now != null && now.key == p.key) {
+                    pending = now.copy(candidates = null, faceHint = tap, hintIndex = view)
                     resume()
                 }
             },
             onCancel = {
                 choosing = false
-                if (pending?.firstPath == p.firstPath) pending = null
-                original.delete()
+                if (pending?.key == p.key) pending = null
+                p.photos.forEach { File(it.originalPath).delete() }
                 show(ScanMessage.FaceMismatch, host.loadedData?.currentRound?.round?.target?.name ?: "")
             }
         )
+    }
+
+    /**
+     * Attaches every photograph of [p] that does not hang on the end yet and notes the
+     * names in [pending]. Runs to its end even when the caller is cancelled meanwhile,
+     * so the originals may go afterwards.
+     * @return [p] with the names of the photographs now attached
+     */
+    private suspend fun attachMissing(p: PendingScan): PendingScan = withContext(NonCancellable) {
+        var q = p
+        for (photo in p.photos) {
+            if (photo.storedImageName != null) continue
+            val name = attach(File(photo.originalPath), p.endId) ?: continue
+            q = q.withStored(photo.originalPath, name)
+            pending?.takeIf { it.key == p.key }?.let { pending = it.withStored(photo.originalPath, name) }
+        }
+        q
     }
 
     /**
@@ -326,7 +498,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         val name = EndPhotoStore.nameFor(original)
         // Not cancellable: after a cancel the row is written anyway, and an in-memory end that
         // does not know it would drop it with the next gallery edit (replaceImages). On the same
-        // dispatcher this returns normally even for a cancelled job; execute checks right after.
+        // dispatcher this returns normally even for a cancelled job; callers check right after.
         val attached = withContext(NonCancellable) {
             val images = withContext(Dispatchers.IO) {
                 STORE_LOCK.withLock {
@@ -397,6 +569,17 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         snackbar(text).show()
     }
 
+    /** "N arrows detected", with the photographs used when more than one was taken. */
+    private fun completeText(found: Int, views: ScanMessage.Views?): String {
+        val res = activity.resources
+        return when {
+            views == null -> res.getQuantityString(R.plurals.scan_complete, found, found)
+            views.used < views.taken ->
+                res.getQuantityString(R.plurals.scan_complete_views_partial, found, found, views.used, views.taken)
+            else -> res.getQuantityString(R.plurals.scan_complete_views, found, found, views.taken)
+        }
+    }
+
     /** Appends "(from N photos)" when more than one photograph was taken. */
     private fun withViews(text: String, views: ScanMessage.Views?): String = when {
         views == null -> text
@@ -406,16 +589,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
 
     private fun show(message: ScanMessage, targetName: String = "") {
         val (text, action) = when (message) {
-            is ScanMessage.Complete -> {
-                val views = message.views
-                when {
-                    views == null ->
-                        activity.resources.getQuantityString(R.plurals.scan_complete, message.found, message.found)
-                    views.used < views.taken ->
-                        activity.getString(R.string.scan_complete_views_partial, message.found, views.used, views.taken)
-                    else -> activity.getString(R.string.scan_complete_views, message.found, views.taken)
-                } to Action.UNDO
-            }
+            is ScanMessage.Complete -> completeText(message.found, message.views) to Action.UNDO
             is ScanMessage.Fewer ->
                 withViews(activity.getString(R.string.scan_fewer, message.found, message.expected), message.views) to Action.UNDO
             is ScanMessage.Uncertain -> withViews(
@@ -448,6 +622,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                 actionBar = bar
             }
             // Nothing was entered, so no question again; an earlier "replace" still stands.
+            // A new scan with an empty list.
             Action.RETAKE -> {
                 bar.setAction(R.string.scan_retake) { requestCamera() }
                 bar.duration = ACTION_DURATION_MS
@@ -471,10 +646,44 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
          */
         const val ACTION_DURATION_MS = 8_000
 
+        const val WAKE_LOCK_TAG = "MyTargets:scan"
+
+        /**
+         * Enough for six photographs and loading the model (about 2.7 s per photograph
+         * on the S25), and finite: after it Android lets the phone sleep, the run goes
+         * on when it wakes (design decision 4).
+         */
+        const val WAKE_LOCK_TIMEOUT_MS = 60_000L
+
         /** One attach at a time in the whole process, see [attach]. */
         val STORE_LOCK = Mutex()
     }
 }
 
-/** The one photograph of today's single-photo flow; null while the camera is open. */
-private val PendingScan.firstPath: String? get() = photos.firstOrNull()?.originalPath
+/** What [EndScanFlow.resume] brings back for a pending scan. */
+internal enum class ResumeStep {
+    /** No photograph yet: the camera is open or about to open. */
+    WAIT_FOR_CAMERA,
+
+    /** Photographs are being taken: the dialog "Photo N taken". */
+    CAPTURE_DIALOG,
+
+    /** The face choice was open. */
+    CHOOSE_FACE,
+
+    /** "Auswerten" was chosen: the run. */
+    EVALUATE
+}
+
+internal fun resumeStep(p: PendingScan): ResumeStep = when {
+    p.photos.isEmpty() -> ResumeStep.WAIT_FOR_CAMERA
+    p.capturing -> ResumeStep.CAPTURE_DIALOG
+    p.candidates != null -> ResumeStep.CHOOSE_FACE
+    else -> ResumeStep.EVALUATE
+}
+
+/** The dialog "Photo N taken" offers "Another photo" below the limit only (design decision 1). */
+internal fun offersAnotherPhoto(p: PendingScan): Boolean = !p.full
+
+/** Tells one scan from the next: its first photograph's file; null while the camera is open for it. */
+private val PendingScan.key: String? get() = photos.firstOrNull()?.originalPath

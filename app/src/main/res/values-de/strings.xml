@@ -376,12 +376,27 @@
     </plurals>
     <string name="scan_replace">Ersetzen</string>
     <string name="scan_progress">Pfeile werden erkannt …</string>
+    <string name="scan_progress_views">Werte %d Fotos aus …</string>
+    <string name="scan_photo_taken">Foto %d aufgenommen</string>
+    <string name="scan_evaluate">Auswerten</string>
+    <string name="scan_another_photo">Noch ein Foto</string>
+    <string name="scan_discard">Verwerfen</string>
+    <plurals name="scan_discarded">
+        <item quantity="one">%d Foto an der Passe abgelegt, nicht ausgewertet</item>
+        <item quantity="other">%d Fotos an der Passe abgelegt, nicht ausgewertet</item>
+    </plurals>
     <plurals name="scan_complete">
         <item quantity="one">%d Pfeil erkannt</item>
         <item quantity="other">%d Pfeile erkannt</item>
     </plurals>
-    <string name="scan_complete_views">%1$d Pfeile aus %2$d Fotos erkannt</string>
-    <string name="scan_complete_views_partial">%1$d Pfeile aus %2$d von %3$d Fotos erkannt</string>
+    <plurals name="scan_complete_views">
+        <item quantity="one">%1$d Pfeil aus %2$d Fotos erkannt</item>
+        <item quantity="other">%1$d Pfeile aus %2$d Fotos erkannt</item>
+    </plurals>
+    <plurals name="scan_complete_views_partial">
+        <item quantity="one">%1$d Pfeil aus %2$d von %3$d Fotos erkannt</item>
+        <item quantity="other">%1$d Pfeile aus %2$d von %3$d Fotos erkannt</item>
+    </plurals>
     <string name="scan_views_suffix">(aus %d Fotos)</string>
     <string name="scan_views_suffix_partial">(aus %1$d von %2$d Fotos)</string>
     <string name="scan_fewer">%1$d von %2$d Pfeilen erkannt, Rest bitte setzen</string>

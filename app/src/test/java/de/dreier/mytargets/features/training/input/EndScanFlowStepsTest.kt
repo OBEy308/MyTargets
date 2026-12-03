@@ -1,0 +1,65 @@
+/*
+ * Copyright (C) 2026 MyTargets contributors
+ *
+ * This file is part of MyTargets.
+ *
+ * MyTargets is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2
+ * as published by the Free Software Foundation.
+ *
+ * MyTargets is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+
+package de.dreier.mytargets.features.training.input
+
+import de.dreier.mytargets.detection.geometry.Vec2
+import de.dreier.mytargets.detection.registration.FaceCandidate
+import org.junit.Test
+import kotlin.test.assertEquals
+
+/** What the scan brings back for a saved state, e.g. after a process death; without Android. */
+class EndScanFlowStepsTest {
+
+    private val empty = PendingScan(endId = 7L, photos = emptyList(), capturing = true)
+
+    @Test
+    fun noPhotographYetWaitsForTheCamera() {
+        assertEquals(ResumeStep.WAIT_FOR_CAMERA, resumeStep(empty))
+    }
+
+    @Test
+    fun photographsWhileCapturingBringBackTheDialog() {
+        assertEquals(ResumeStep.CAPTURE_DIALOG, resumeStep(empty.withPhoto("/a.jpg")))
+        assertEquals(ResumeStep.CAPTURE_DIALOG, resumeStep(empty.withPhoto("/a.jpg").withPhoto("/b.jpg")))
+    }
+
+    @Test
+    fun evaluateStartsTheRun() {
+        val p = empty.withPhoto("/a.jpg").withPhoto("/b.jpg").copy(capturing = false)
+        assertEquals(ResumeStep.EVALUATE, resumeStep(p))
+        assertEquals(ResumeStep.EVALUATE, resumeStep(p.copy(faceHint = Vec2(0.5, 0.5), hintIndex = 1)))
+    }
+
+    @Test
+    fun anOpenChoiceComesBack() {
+        val p = empty.withPhoto("/a.jpg").copy(
+            capturing = false,
+            candidates = listOf(FaceCandidate(Vec2(0.5, 0.5), 0.05)),
+            hintIndex = 0
+        )
+        assertEquals(ResumeStep.CHOOSE_FACE, resumeStep(p))
+    }
+
+    @Test
+    fun anotherPhotoOnlyBelowSix() {
+        var p = empty
+        for (i in 1..5) {
+            p = p.withPhoto("/$i.jpg")
+            assertEquals(true, offersAnotherPhoto(p), "after photo $i")
+        }
+        assertEquals(false, offersAnotherPhoto(p.withPhoto("/6.jpg")))
+    }
+}

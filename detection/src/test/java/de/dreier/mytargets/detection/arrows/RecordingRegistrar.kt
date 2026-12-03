@@ -22,13 +22,18 @@ import de.dreier.mytargets.detection.registration.RegistrationOutcome
 import de.dreier.mytargets.detection.registration.RegistrationRequest
 import org.opencv.core.Mat
 
-/** Keeps the request it was asked with and answers that the face was not found. */
+/** Keeps the requests it was asked with and answers that the face was not found. */
 class RecordingRegistrar : FaceRegistrar {
+    /** The last request. */
     var request: RegistrationRequest? = null
         private set
 
+    /** Every request, in order. */
+    val requests = ArrayList<RegistrationRequest>()
+
     override fun register(image: Mat, request: RegistrationRequest, debug: DebugSink): RegistrationOutcome {
         this.request = request
+        requests += request
         return RegistrationOutcome.Failed(DetectionFailure.FACE_NOT_FOUND, "recorded")
     }
 }

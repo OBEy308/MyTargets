@@ -257,7 +257,8 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                 return
             }
             val round = d.currentRound.round
-            val outcome = EndPhotoScanner.get(activity).scan(original, round.target, round.shotsPerEnd, p.faceHint)
+            val outcome = EndPhotoScanner.get(activity)
+                .scan(listOf(original), round.target, round.shotsPerEnd, p.faceHint, hintIndex = if (p.faceHint != null) 0 else null)
             // The end on screen may have changed while the scan ran.
             val now = host.loadedData
             if (now == null || now.currentEnd.end.id != p.endId) {
@@ -396,15 +397,33 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         snackbar(text).show()
     }
 
+    /** Appends "(from N photos)" when more than one photograph was taken. */
+    private fun withViews(text: String, views: ScanMessage.Views?): String = when {
+        views == null -> text
+        views.used < views.taken -> text + " " + activity.getString(R.string.scan_views_suffix_partial, views.used, views.taken)
+        else -> text + " " + activity.getString(R.string.scan_views_suffix, views.taken)
+    }
+
     private fun show(message: ScanMessage, targetName: String = "") {
         val (text, action) = when (message) {
-            is ScanMessage.Complete ->
-                activity.resources.getQuantityString(R.plurals.scan_complete, message.found, message.found) to Action.UNDO
+            is ScanMessage.Complete -> {
+                val views = message.views
+                when {
+                    views == null ->
+                        activity.resources.getQuantityString(R.plurals.scan_complete, message.found, message.found)
+                    views.used < views.taken ->
+                        activity.getString(R.string.scan_complete_views_partial, message.found, views.used, views.taken)
+                    else -> activity.getString(R.string.scan_complete_views, message.found, views.taken)
+                } to Action.UNDO
+            }
             is ScanMessage.Fewer ->
-                activity.getString(R.string.scan_fewer, message.found, message.expected) to Action.UNDO
-            is ScanMessage.Uncertain -> activity.getString(
-                if (message.reason == SelectionReason.SPOT_OVERFLOW) R.string.scan_spot_overflow else R.string.scan_ambiguous,
-                message.sure
+                withViews(activity.getString(R.string.scan_fewer, message.found, message.expected), message.views) to Action.UNDO
+            is ScanMessage.Uncertain -> withViews(
+                activity.getString(
+                    if (message.reason == SelectionReason.SPOT_OVERFLOW) R.string.scan_spot_overflow else R.string.scan_ambiguous,
+                    message.sure
+                ),
+                message.views
             ) to Action.UNDO
             ScanMessage.NoArrows -> activity.getString(R.string.scan_no_arrows) to Action.RETAKE
             ScanMessage.FaceNotFound -> activity.getString(R.string.scan_face_not_found) to Action.RETAKE

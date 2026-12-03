@@ -15,7 +15,11 @@
 
 package de.dreier.mytargets.features.detection
 
+import de.dreier.mytargets.detection.DetectionFailure
+import de.dreier.mytargets.detection.DetectionResult
+import de.dreier.mytargets.detection.arrows.MultiViewResult
 import org.junit.Test
+import kotlin.test.assertIs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -37,5 +41,28 @@ class ScanOutcomeTest {
 
         assertEquals(ScanOutcome.ModelUnavailable(cause), ScanOutcome.ModelUnavailable(cause))
         assertEquals("Unsupported", ScanOutcome.Unsupported.toString())
+    }
+
+    @Test
+    fun allPhotosUnreadableGivePhotoUnreadable() {
+        // What detectViews answers when every open() returned null, e.g. for two empty files.
+        val all = MultiViewResult(DetectionResult.failed(DetectionFailure.FACE_NOT_FOUND), 0, 2, null, true)
+
+        val outcome = ScanOutcomes.of(all, "m")
+
+        val unreadable = assertIs<ScanOutcome.PhotoUnreadable>(outcome)
+        assertIs<PhotoUnreadableException>(unreadable.cause)
+        assertTrue("2" in unreadable.cause.message.orEmpty(), unreadable.cause.message)
+    }
+
+    @Test
+    fun theViewsAreCarriedIntoDetected() {
+        val failed = DetectionResult.failed(DetectionFailure.FACE_MISMATCH)
+        val result = MultiViewResult(failed, 0, 3, 1, false)
+
+        assertEquals(
+            ScanOutcome.Detected(failed, "m", viewsUsed = 0, viewsTaken = 3, failedView = 1),
+            ScanOutcomes.of(result, "m")
+        )
     }
 }

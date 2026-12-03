@@ -37,7 +37,9 @@ class ScanApplicationTest {
     /** The ring is whatever the target view says; here a marker that shows it was asked. */
     private val zoneAt: (Float, Float) -> Int = { x, _ -> if (x > 0f) 9 else 4 }
 
-    private fun detected(reason: SelectionReason, vararg xs: Float) = ScanOutcome.Detected(
+    private fun detected(reason: SelectionReason, vararg xs: Float) = detectedIn(1, 1, reason, *xs)
+
+    private fun detectedIn(viewsUsed: Int, viewsTaken: Int, reason: SelectionReason, vararg xs: Float) = ScanOutcome.Detected(
         DetectionResult(
             shots = xs.map { DetectedShot(0, it, 0.1f, 0.9f) },
             faceConfidence = 0.9f,
@@ -45,7 +47,9 @@ class ScanApplicationTest {
             failure = null,
             face = DetectedFace(Mat3.identity(), 2252, 4000, Roll.NOT_MEASURED)
         ),
-        "r6-all-2026-11"
+        "r6-all-2026-11",
+        viewsUsed = viewsUsed,
+        viewsTaken = viewsTaken
     )
 
     @Test
@@ -150,5 +154,42 @@ class ScanApplicationTest {
 
         // They are the undo copy's source and the target view's list.
         assertEquals(List(6) { Shot.NOTHING_SELECTED }, shots.map { it.scoringRing })
+    }
+
+    @Test
+    fun severalPhotosNameTheViews() {
+        val report = ScanApplication.apply(
+            detectedIn(3, 3, SelectionReason.COMPLETE, 0.1f, -0.1f, 0.2f, -0.2f, 0.3f, -0.3f), current(), zoneAt
+        )
+
+        assertEquals(ScanMessage.Complete(6, ScanMessage.Views(3, 3)), report.message)
+    }
+
+    @Test
+    fun leftOutPhotosAreCounted() {
+        val fewer = ScanApplication.apply(detectedIn(2, 3, SelectionReason.FEWER_THAN_EXPECTED, 0.1f, 0.2f), current(), zoneAt)
+        val uncertain = ScanApplication.apply(detectedIn(2, 3, SelectionReason.AMBIGUOUS_SURPLUS, 0.1f, 0.2f), current(), zoneAt)
+
+        assertEquals(ScanMessage.Fewer(2, 6, ScanMessage.Views(2, 3)), fewer.message)
+        assertEquals(ScanMessage.Uncertain(2, SelectionReason.AMBIGUOUS_SURPLUS, ScanMessage.Views(2, 3)), uncertain.message)
+    }
+
+    @Test
+    fun onePhotoKeepsTodaysMessage() {
+        val report = ScanApplication.apply(detected(SelectionReason.COMPLETE, 0.1f, -0.1f, 0.2f, -0.2f, 0.3f, -0.3f), current(), zoneAt)
+
+        assertNull((report.message as ScanMessage.Complete).views)
+    }
+
+    @Test
+    fun chooseFaceCarriesTheView() {
+        val candidates = listOf(FaceCandidate(Vec2(0.3, 0.5), 0.05), FaceCandidate(Vec2(0.7, 0.5), 0.05))
+        val failed = DetectionResult.failed(DetectionFailure.FACE_MISMATCH, candidates)
+
+        val report = ScanApplication.apply(
+            ScanOutcome.Detected(failed, "m", viewsUsed = 0, viewsTaken = 3, failedView = 2), current(), zoneAt
+        )
+
+        assertEquals(ScanReport(null, ScanMessage.ChooseFace(candidates, 2)), report)
     }
 }

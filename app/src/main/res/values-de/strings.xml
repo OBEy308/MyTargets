@@ -380,6 +380,10 @@
         <item quantity="one">%d Pfeil erkannt</item>
         <item quantity="other">%d Pfeile erkannt</item>
     </plurals>
+    <string name="scan_complete_views">%1$d Pfeile aus %2$d Fotos erkannt</string>
+    <string name="scan_complete_views_partial">%1$d Pfeile aus %2$d von %3$d Fotos erkannt</string>
+    <string name="scan_views_suffix">(aus %d Fotos)</string>
+    <string name="scan_views_suffix_partial">(aus %1$d von %2$d Fotos)</string>
     <string name="scan_fewer">%1$d von %2$d Pfeilen erkannt, Rest bitte setzen</string>
     <string name="scan_ambiguous">%d sicher erkannt, weitere unklar</string>
     <string name="scan_spot_overflow">%d sicher erkannt, zu viele auf einem Spot</string>

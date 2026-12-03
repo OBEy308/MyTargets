@@ -16,22 +16,24 @@
 package de.dreier.mytargets.features.detection
 
 import de.dreier.mytargets.detection.DetectionFailure
-import de.dreier.mytargets.detection.DetectionResult
 import de.dreier.mytargets.detection.SelectionReason
 import de.dreier.mytargets.detection.registration.FaceCandidate
 import de.dreier.mytargets.shared.models.db.Shot
 
 /** What the input tells the user after a scan (app integration 8b, Meldungen). */
 sealed class ScanMessage {
-    data class Complete(val found: Int) : ScanMessage()
-    data class Fewer(val found: Int, val expected: Int) : ScanMessage()
+    /** [used] photographs went into the result out of [taken]; only named when more than one was taken. */
+    data class Views(val used: Int, val taken: Int)
+
+    data class Complete(val found: Int, val views: Views? = null) : ScanMessage()
+    data class Fewer(val found: Int, val expected: Int, val views: Views? = null) : ScanMessage()
     /** Only the sure ones were entered; [reason] is AMBIGUOUS_SURPLUS or SPOT_OVERFLOW. */
-    data class Uncertain(val sure: Int, val reason: SelectionReason) : ScanMessage()
+    data class Uncertain(val sure: Int, val reason: SelectionReason, val views: Views? = null) : ScanMessage()
     data object NoArrows : ScanMessage()
     data object FaceNotFound : ScanMessage()
     data object FaceMismatch : ScanMessage()
-    /** Several faces and none clearly meant: the user taps one (face-choice design). */
-    data class ChooseFace(val candidates: List<FaceCandidate>) : ScanMessage()
+    /** Several faces and none clearly meant: the user taps one on photograph [view] (face-choice design). */
+    data class ChooseFace(val candidates: List<FaceCandidate>, val view: Int = 0) : ScanMessage()
     data object PhotoUnreadable : ScanMessage()
     data class Failed(val cause: Throwable) : ScanMessage()
     /** Cannot happen, the menu item is hidden; logged, not shown. */
@@ -53,19 +55,20 @@ object ScanApplication {
      * @param zoneAt the ring for a position, from the target view
      */
     fun apply(outcome: ScanOutcome, current: List<Shot>, zoneAt: (Float, Float) -> Int): ScanReport = when (outcome) {
-        is ScanOutcome.Detected -> applyDetected(outcome.result, current, zoneAt)
+        is ScanOutcome.Detected -> applyDetected(outcome, current, zoneAt)
         is ScanOutcome.PhotoUnreadable -> ScanReport(null, ScanMessage.PhotoUnreadable)
         is ScanOutcome.ModelUnavailable -> ScanReport(null, ScanMessage.Failed(outcome.cause))
         is ScanOutcome.ScanFailed -> ScanReport(null, ScanMessage.Failed(outcome.cause))
         ScanOutcome.Unsupported -> ScanReport(null, ScanMessage.Unsupported)
     }
 
-    private fun applyDetected(result: DetectionResult, current: List<Shot>, zoneAt: (Float, Float) -> Int): ScanReport {
+    private fun applyDetected(outcome: ScanOutcome.Detected, current: List<Shot>, zoneAt: (Float, Float) -> Int): ScanReport {
+        val result = outcome.result
         when (result.failure) {
             DetectionFailure.FACE_NOT_FOUND -> return ScanReport(null, ScanMessage.FaceNotFound)
             DetectionFailure.FACE_MISMATCH -> return ScanReport(
                 null,
-                if (result.faceCandidates.isEmpty()) ScanMessage.FaceMismatch else ScanMessage.ChooseFace(result.faceCandidates)
+                if (result.faceCandidates.isEmpty()) ScanMessage.FaceMismatch else ScanMessage.ChooseFace(result.faceCandidates, outcome.failedView ?: 0)
             )
             null -> Unit
         }
@@ -83,10 +86,12 @@ object ScanApplication {
         val uncertain = result.reason?.takeIf {
             it == SelectionReason.AMBIGUOUS_SURPLUS || it == SelectionReason.SPOT_OVERFLOW
         }
+        // One photograph keeps today's message; with several the user learns how many went in.
+        val views = if (outcome.viewsTaken > 1) ScanMessage.Views(outcome.viewsUsed, outcome.viewsTaken) else null
         val message = when {
-            uncertain != null -> ScanMessage.Uncertain(placed.size, uncertain)
-            placed.size == current.size -> ScanMessage.Complete(placed.size)
-            else -> ScanMessage.Fewer(placed.size, current.size)
+            uncertain != null -> ScanMessage.Uncertain(placed.size, uncertain, views)
+            placed.size == current.size -> ScanMessage.Complete(placed.size, views)
+            else -> ScanMessage.Fewer(placed.size, current.size, views)
         }
         return ScanReport(shots, message)
     }

@@ -416,6 +416,10 @@
         <item quantity="one">%d arrow detected</item>
         <item quantity="other">%d arrows detected</item>
     </plurals>
+    <string name="scan_complete_views">%1$d arrows detected in %2$d photos</string>
+    <string name="scan_complete_views_partial">%1$d arrows detected in %2$d of %3$d photos</string>
+    <string name="scan_views_suffix">(from %d photos)</string>
+    <string name="scan_views_suffix_partial">(from %1$d of %2$d photos)</string>
     <string name="scan_fewer">%1$d of %2$d arrows detected, please set the rest</string>
     <string name="scan_ambiguous">%d detected for sure, more are unclear</string>
     <string name="scan_spot_overflow">%d detected for sure, too many on one spot</string>

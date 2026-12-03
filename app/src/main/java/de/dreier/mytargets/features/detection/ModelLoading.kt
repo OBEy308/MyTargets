@@ -17,14 +17,13 @@ package de.dreier.mytargets.features.detection
 
 import android.app.ActivityManager
 import android.content.Context
-import de.dreier.mytargets.detection.ArrowDetector
 import de.dreier.mytargets.detection.arrows.ArrowModel
 import de.dreier.mytargets.detection.arrows.LearnedArrowDetector
 import org.opencv.android.OpenCVLoader
 import timber.log.Timber
 import java.io.InputStream
 
-class LoadedDetector(val detector: ArrowDetector, val modelName: String)
+class LoadedDetector(val detector: LearnedArrowDetector, val modelName: String)
 
 /**
  * Builds the one detector of the process: OpenCV's native library, the model

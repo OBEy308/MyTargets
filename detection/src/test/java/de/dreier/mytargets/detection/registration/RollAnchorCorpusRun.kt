@@ -17,6 +17,7 @@ package de.dreier.mytargets.detection.registration
 
 import com.google.common.truth.Truth.assertWithMessage
 import de.dreier.mytargets.detection.FaceLayout
+import de.dreier.mytargets.detection.arrows.CorpusEnds
 import de.dreier.mytargets.detection.corpus.CorpusEntry
 import de.dreier.mytargets.detection.corpus.CorpusLoader
 import de.dreier.mytargets.detection.geometry.Mat3
@@ -106,7 +107,7 @@ class RollAnchorCorpusRun {
                     unregistered += entry.imageName
                     continue
                 }
-                views += ViewRoll(entry.imageName, endKey(entry), outcome.roll, rollOf(entry, outcome.imageToTarget))
+                views += ViewRoll(entry.imageName, CorpusEnds.endKey(entry), outcome.roll, rollOf(entry, outcome.imageToTarget))
             } finally {
                 image.release()
             }
@@ -136,12 +137,6 @@ class RollAnchorCorpusRun {
         assertWithMessage("views with clicked tips").that(views.size).isEqualTo(PINS.views)
         assertWithMessage("anchored views").that(anchored).isAtLeast(PINS.anchored)
     }
-
-    /** The views of one end carry the same truth; its positions are the key. */
-    private fun endKey(entry: CorpusEntry): String =
-        entry.shots.joinToString(";") { shot ->
-            shot.position?.let { String.format(Locale.ROOT, "%.4f,%.4f", it.x, it.y) } ?: "-"
-        }
 
     /** Best rotation, in degrees, from the carried truth to the view's own reading of its tips. */
     private fun rollOf(entry: CorpusEntry, imageToTarget: Mat3): Double {

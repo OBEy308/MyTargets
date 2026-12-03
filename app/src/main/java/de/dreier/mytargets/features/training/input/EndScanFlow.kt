@@ -192,6 +192,9 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
 
     /** Opens the camera for the next photograph of [pending]; the scan itself stays. */
     private fun openCamera() {
+        // A dialog left from before a rotation must not be answered while the camera is out.
+        captureDialog?.dismiss()
+        captureDialog = null
         try {
             EasyImage.openCameraForImage(activity, 0)
             cameraOpen = true
@@ -264,7 +267,8 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                 attaching = false
             }
             // Gone with the activity: the saved pending scan brings the dialog back.
-            if (isActive) showCaptureDialog()
+            // resume(), not the dialog alone: "Auswerten" may have been chosen meanwhile.
+            if (isActive) resume()
         }
     }
 
@@ -446,7 +450,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                 return
             }
             val report = ScanApplication.apply(outcome, now.currentEnd.shots, host::zoneAt)
-            val message = report.message
+            val message = afterScan(report.message, hinted = p.faceHint != null)
             if (message is ScanMessage.ChooseFace) {
                 // Not done: the originals stay for the second scan (face-choice design).
                 val open = p.copy(
@@ -461,7 +465,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
                 return
             }
             report.shots?.let { enter(it, p.endId) }
-            show(report.message, round.target.name)
+            show(message, round.target.name)
             done = true
         } finally {
             if (wakeLock.isHeld) wakeLock.release()
@@ -759,6 +763,13 @@ internal fun resumeStep(p: PendingScan): ResumeStep = when {
     p.candidates != null -> ResumeStep.CHOOSE_FACE
     else -> ResumeStep.EVALUATE
 }
+
+/**
+ * The message a scan run shows. After a face tap ([hinted]) no second choice opens:
+ * if nothing registers again, today's mismatch message counts (design decision 7).
+ */
+internal fun afterScan(message: ScanMessage, hinted: Boolean): ScanMessage =
+    if (hinted && message is ScanMessage.ChooseFace) ScanMessage.FaceMismatch else message
 
 /** What the answer to the camera permission leads to. */
 internal enum class PermissionStep {

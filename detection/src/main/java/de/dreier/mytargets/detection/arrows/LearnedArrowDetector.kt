@@ -153,7 +153,9 @@ class LearnedArrowDetector(
      * [analyseViews] mapped to what the app takes. The face comes from the
      * first registered view, the face confidence is the lowest of the
      * registered views (decision 6). When none registered, the result reports
-     * the first FACE_MISMATCH with candidates, else the first failure, else
+     * the failure of the first view with a face hint, without candidates
+     * (decision 7), else the first FACE_MISMATCH with candidates, else the
+     * first failure, else
      * FACE_NOT_FOUND for views none of which could be read.
      */
     fun detectViews(views: List<ViewInput>, template: DetectionRequest, debug: DebugSink = DebugSink.NONE): MultiViewResult {
@@ -162,6 +164,11 @@ class LearnedArrowDetector(
         if (analysed == null) {
             val failures = analysis.views.withIndex().mapNotNull { (i, view) ->
                 (view as? ViewOutcome.NotRegistered)?.let { i to it.registration }
+            }
+            // After a face tap only the tapped view's failure counts, without
+            // candidates: a second choice must not open (decision 7).
+            failures.firstOrNull { (i, _) -> views[i].faceHint != null }?.let { (index, failed) ->
+                return MultiViewResult(DetectionResult.failed(failed.failure), 0, views.size, index, false)
             }
             val chosen = failures.firstOrNull { (_, failed) ->
                 failed.failure == DetectionFailure.FACE_MISMATCH && failed.candidates.isNotEmpty()

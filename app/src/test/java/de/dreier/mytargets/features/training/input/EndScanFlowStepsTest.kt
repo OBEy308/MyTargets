@@ -17,6 +17,7 @@ package de.dreier.mytargets.features.training.input
 
 import de.dreier.mytargets.detection.geometry.Vec2
 import de.dreier.mytargets.detection.registration.FaceCandidate
+import de.dreier.mytargets.features.detection.ScanMessage
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -91,5 +92,13 @@ class EndScanFlowStepsTest {
             assertEquals(true, offersAnotherPhoto(p), "after photo $i")
         }
         assertEquals(false, offersAnotherPhoto(p.withPhoto("/6.jpg")))
+    }
+
+    @Test
+    fun afterAFaceTapNoSecondChoiceOpens() {
+        val choose = ScanMessage.ChooseFace(listOf(FaceCandidate(Vec2(0.5, 0.5), 0.05)), view = 1)
+        assertEquals(ScanMessage.FaceMismatch, afterScan(choose, hinted = true))
+        assertEquals(choose, afterScan(choose, hinted = false))
+        assertEquals(ScanMessage.FaceNotFound, afterScan(ScanMessage.FaceNotFound, hinted = true))
     }
 }

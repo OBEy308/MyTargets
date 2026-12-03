@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
 
 /**
@@ -78,8 +79,15 @@ class EndPhotoScanner internal constructor(private val holder: DetectorHolder<Lo
                 context.ensureActive()
                 try {
                     PhotoInput.read(photo).let { DecodedView(it.image, it.intrinsics) }
-                } catch (e: PhotoUnreadableException) {
-                    // Left out; the others still count.
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // An unreadable photo counts like one that does not register (decision 9):
+                    // left out, the others still count; when none can be read, PhotoUnreadable.
+                    Timber.w(e, "Photograph %d of the scan could not be decoded, leaving it out", i + 1)
+                    null
+                } catch (e: OutOfMemoryError) {
+                    Timber.w(e, "Out of memory decoding photograph %d of the scan, leaving it out", i + 1)
                     null
                 }
             }
@@ -97,8 +105,8 @@ class EndPhotoScanner internal constructor(private val holder: DetectorHolder<Lo
             // IllegalArgumentException from a require inside the pipeline, or a plain
             // java.lang.Exception that OpenCV's JNI throws for a non-cv native exception
             // (e.g. std::bad_alloc, confirmed in libopencv_java4.so 4.14.0): all "the
-            // detection broke off", none a reason to crash on a photo. Also anything
-            // PhotoInput did not already turn into PhotoUnreadableException while decoding.
+            // detection broke off", none a reason to crash on a photo. Decoding errors
+            // never come here: the view's open() leaves that photo out.
             ScanOutcome.ScanFailed(e)
         } catch (e: OutOfMemoryError) {
             ScanOutcome.ScanFailed(e)

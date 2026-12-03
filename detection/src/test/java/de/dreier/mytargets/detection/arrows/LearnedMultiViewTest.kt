@@ -190,6 +190,24 @@ class LearnedMultiViewTest {
     }
 
     @Test
+    fun afterAFaceTapNoSecondChoiceOpens() {
+        val outcomes = SequenceRegistrar(
+            listOf(
+                RegistrationOutcome.Failed(DetectionFailure.FACE_NOT_FOUND, "hinted"),
+                RegistrationOutcome.Failed(DetectionFailure.FACE_MISMATCH, "unhinted", twoCandidates)
+            )
+        )
+        val views = listOf(view(blank(), faceHint = Vec2(0.3, 0.5)), view(blank()))
+
+        val detected = detector(outcomes).detectViews(views, request)
+
+        assertThat(detected.result.failure).isEqualTo(DetectionFailure.FACE_NOT_FOUND)
+        assertThat(detected.result.faceCandidates).isEmpty()
+        assertThat(detected.failedView).isEqualTo(0)
+        assertThat(detected.allUnreadable).isFalse()
+    }
+
+    @Test
     fun withoutAMismatchTheFirstFailureCounts() {
         val outcomes = SequenceRegistrar(
             listOf(

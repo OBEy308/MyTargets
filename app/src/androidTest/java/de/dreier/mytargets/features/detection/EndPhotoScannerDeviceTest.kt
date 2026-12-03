@@ -168,6 +168,7 @@ class EndPhotoScannerDeviceTest {
         Log.i(TAG, "scan of two identical photographs took ${SystemClock.elapsedRealtime() - started} ms")
 
         assertThat(two.viewsUsed).isEqualTo(2)
+        assertThat(two.viewsTaken).isEqualTo(2)
         assertThat(two.result.failure).isNull()
         assertThat(two.result.shots).hasSize(one.result.shots.size)
         for (shot in one.result.shots) {

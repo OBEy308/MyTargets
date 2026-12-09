@@ -451,4 +451,8 @@
     <string name="scan_other_end_not_attached">Not entered: the photo belongs to end %d</string>
     <string name="scan_end_gone">The end no longer exists, nothing entered</string>
     <string name="scan_retake">Retake</string>
+    <string name="scan_photos_rationale">To find the photos you are about to take, the app needs to read your photos. Please choose “Allow all”.</string>
+    <string name="scan_no_new_photo">No new photo found</string>
+    <string name="scan_partial_photo_access">For the quick scan, allow access to all photos in the settings</string>
+    <string name="scan_last_photos">Evaluating the last %1$d of %2$d photos</string>
 </resources>

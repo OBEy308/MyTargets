@@ -18,6 +18,7 @@ package de.dreier.mytargets.features.training.input
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.provider.MediaStore
 import android.os.Bundle
 import android.os.PowerManager
 import android.view.View
@@ -38,12 +39,14 @@ import de.dreier.mytargets.features.detection.ScanMessage
 import de.dreier.mytargets.features.detection.ScanSupport
 import de.dreier.mytargets.shared.models.db.EndImage
 import de.dreier.mytargets.shared.models.db.Shot
+import de.dreier.mytargets.features.settings.SettingsManager
 import de.dreier.mytargets.utils.PermissionUtils
 import de.dreier.mytargets.utils.PhotoAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -120,6 +123,14 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     private var cameraOpen = false
     /** The camera permission was asked for and not answered yet; the answer decides what comes next. */
     private var askingPermission = false
+    /** The photo permission (or its explanation) is on screen; the answer decides the mode. */
+    private var askingPhotos = false
+    /** This activity opened the camera app in its free mode (burst-scan design 1); lost with a process death. */
+    private var stillCameraOut = false
+    /** ... and has left the screen since: the next resume is the return from the camera. */
+    private var leftForCamera = false
+    /** The photographs of a free scan are being fetched from the gallery. */
+    private var collecting = false
     /**
      * Ends that got an image while the training was not loaded: the loader may have read
      * them before the insert, so [syncImages] reads them again once it is there.
@@ -142,8 +153,8 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
 
     fun onMenuSelected() {
         val d = host.loadedData ?: return
-        // A photograph is being attached; its dialog comes next.
-        if (attaching) return
+        // A photograph is being attached; its dialog comes next. Or a free scan's photographs are being fetched.
+        if (attaching || collecting) return
         val set = d.currentEnd.shots.count { it.scoringRing != Shot.NOTHING_SELECTED }
         if (set == 0) {
             requestCamera()
@@ -161,7 +172,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     fun onCameraPermissionResult(granted: Boolean) {
         askingPermission = false
         when (afterPermission(pending, granted)) {
-            PermissionStep.START_SCAN -> startScan()
+            PermissionStep.START_SCAN -> chooseMode()
             PermissionStep.OPEN_CAMERA -> openCamera()
             PermissionStep.CAPTURE_DIALOG -> showCaptureDialog()
             PermissionStep.NOTHING -> Unit
@@ -172,7 +183,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     private fun requestCamera() {
         // Without the runtime permission the capture intent throws a SecurityException.
         if (PermissionUtils.hasCameraPermission(activity)) {
-            startScan()
+            chooseMode()
         } else {
             askPermission()
         }
@@ -181,6 +192,101 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     private fun askPermission() {
         askingPermission = true
         PermissionUtils.requestCameraPermission(activity)
+    }
+
+    /** A new scan: the free camera mode if the gallery may be read, else the loop (burst-scan design 7, 8). */
+    private fun chooseMode() {
+        val access = ScanEnvironment.photoAccess(activity)
+        val stillCamera = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).resolveActivity(activity.packageManager) != null
+        when (scanMode(stillCamera, access, SettingsManager.scanPhotosDeclined)) {
+            ScanMode.FREE -> startFree()
+            ScanMode.ASK_PHOTOS -> askPhotos()
+            ScanMode.LOOP -> {
+                if (access == PhotoAccess.PARTIAL && !partialHintShown) {
+                    partialHintShown = true
+                    snackbar(activity.getString(R.string.scan_partial_photo_access)).show()
+                }
+                startScan()
+            }
+        }
+    }
+
+    /** Once: why the app wants the photos, then the system question. */
+    private fun askPhotos() {
+        askingPhotos = true
+        MaterialDialog.Builder(activity)
+            .content(R.string.scan_photos_rationale)
+            .positiveText(android.R.string.ok)
+            .cancelable(false)
+            .onPositive { _, _ -> PermissionUtils.requestPhotos(activity) }
+            .show()
+    }
+
+    /** The answer to the photo permission; partial access counts as declined. Declined is never asked again. */
+    fun onPhotosPermissionResult() {
+        askingPhotos = false
+        if (ScanEnvironment.photoAccess(activity) == PhotoAccess.FULL) {
+            startFree()
+        } else {
+            SettingsManager.scanPhotosDeclined = true
+            startScan()
+        }
+    }
+
+    /** Opens the camera app in its free mode; the photographs come from the gallery on the return. */
+    private fun startFree() {
+        val d = host.loadedData ?: return
+        pending = PendingScan(endId = d.currentEnd.end.id, photos = emptyList(), capturing = true, startedAt = System.currentTimeMillis())
+        try {
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), REQUEST_STILL_CAMERA)
+            stillCameraOut = true
+            leftForCamera = false
+        } catch (e: ActivityNotFoundException) {
+            // Gone between the check and the intent: the loop, as without the permission.
+            pending = pending?.copy(startedAt = null)
+            openCamera()
+        }
+    }
+
+    override fun onPause(owner: LifecycleOwner) {
+        if (stillCameraOut) leftForCamera = true
+    }
+
+    /**
+     * Back from the camera app: the photographs taken since it opened, copied out of the
+     * gallery (which is never changed), then the run as after "Auswerten".
+     */
+    private fun collect(p: PendingScan) {
+        val startedAt = p.startedAt ?: return
+        collecting = true
+        stillCameraOut = false
+        leftForCamera = false
+        val returnedAt = System.currentTimeMillis()
+        val gallery = ScanEnvironment.newPhotos(activity)
+        activity.lifecycleScope.launch {
+            try {
+                val chosen = awaitScanPhotos(gallery, startedAt, returnedAt, System::currentTimeMillis) { delay(it) }
+                val copies = chosen.photos.mapNotNull { gallery.copyTo(it, File(activity.cacheDir, SCAN_DIR)) }
+                if (pending != p) {
+                    // Another scan meanwhile: these copies are nobody's.
+                    copies.forEach { it.delete() }
+                    return@launch
+                }
+                if (copies.isEmpty()) {
+                    pending = null
+                    snackbar(activity.getString(R.string.scan_no_new_photo)).show()
+                    return@launch
+                }
+                if (chosen.taken > chosen.photos.size) {
+                    Toast.makeText(activity, activity.getString(R.string.scan_last_photos, chosen.photos.size, chosen.taken), Toast.LENGTH_LONG).show()
+                }
+                pending = p.copy(photos = copies.map { PendingPhoto(it.path, null) }, capturing = false)
+            } finally {
+                collecting = false
+            }
+            if (isActive) resume()
+        }
     }
 
     /** A new scan of the end on screen, with no photograph yet. */
@@ -210,6 +316,11 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     }
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        // The free camera's answer says nothing; the return is the next resume (burst-scan design 1).
+        if (requestCode == REQUEST_STILL_CAMERA) {
+            Timber.d("Free camera answered %d", resultCode)
+            return
+        }
         EasyImage.handleActivityResult(requestCode, resultCode, data, activity, object : DefaultCallback() {
             override fun onImagesPicked(imageFiles: List<File>, source: EasyImage.ImageSource, type: Int) {
                 cameraOpen = false
@@ -350,7 +461,14 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         syncImages()
         val saved = pending ?: return
         if (current != null || choosing || attaching || cameraOpen || askingPermission || captureDialog != null) return
+        if (collecting || askingPhotos) return
         if (host.loadedData == null) return
+        if (resumeStep(saved) == ResumeStep.COLLECT_PHOTOS) {
+            // Still on screen after opening the camera app: it has not come up yet.
+            if (stillCameraOut && !leftForCamera) return
+            collect(saved)
+            return
+        }
         // The camera is open or about to open (the permission answer comes before onResume).
         if (resumeStep(saved) == ResumeStep.WAIT_FOR_CAMERA) return
         val p = saved.keepingPresent { File(it).exists() }
@@ -366,7 +484,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         }
         when (resumeStep(p)) {
             ResumeStep.WAIT_FOR_CAMERA -> Unit
-            // Nothing starts a free scan yet.
+            // Taken care of above.
             ResumeStep.COLLECT_PHOTOS -> Unit
             ResumeStep.CAPTURE_DIALOG -> showCaptureDialog()
             // The face choice was open when the activity went away: ask again, no new scan.
@@ -722,6 +840,16 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
     private companion object {
         const val KEY_PENDING_SCAN = "pending_scan"
 
+        /** startActivityForResult code of the free camera; not EasyImage's nor the gallery's. */
+        const val REQUEST_STILL_CAMERA = 4711
+
+        /** Where the copies of a free scan's photographs live until the run is done. */
+        const val SCAN_DIR = "scan"
+
+        /** The hint on partial photo access, once per process. */
+        @Volatile
+        var partialHintShown = false
+
         /**
          * A message with an action stays long enough to act on it; LENGTH_LONG is
          * under three seconds. Not indefinite: the bar covers the buttons below.
@@ -742,6 +870,17 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
 
         /** Numbers the image reads made under [STORE_LOCK], so a later read always wins. */
         val IMAGE_READS = AtomicLong()
+    }
+}
+
+/** What the free camera mode reads; tests replace it. */
+internal object ScanEnvironment {
+    var newPhotos: (Context) -> NewPhotos = { MediaStoreNewPhotos(it) }
+    var photoAccess: (Context) -> PhotoAccess = { PermissionUtils.photoAccess(it) }
+
+    fun reset() {
+        newPhotos = { MediaStoreNewPhotos(it) }
+        photoAccess = { PermissionUtils.photoAccess(it) }
     }
 }
 

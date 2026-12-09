@@ -415,4 +415,8 @@
     <string name="scan_other_end_not_attached">Nicht eingetragen: das Foto gehört zu Passe %d</string>
     <string name="scan_end_gone">Die Passe gibt es nicht mehr, nichts eingetragen</string>
     <string name="scan_retake">Neu aufnehmen</string>
+    <string name="scan_photos_rationale">Damit die App die Fotos findet, die du gleich aufnimmst, braucht sie Zugriff auf deine Fotos. Bitte „Alle erlauben“ wählen.</string>
+    <string name="scan_no_new_photo">Kein neues Foto gefunden</string>
+    <string name="scan_partial_photo_access">Für den schnellen Scan in den Einstellungen Zugriff auf alle Fotos erlauben</string>
+    <string name="scan_last_photos">Die letzten %1$d von %2$d Fotos werden ausgewertet</string>
 </resources>

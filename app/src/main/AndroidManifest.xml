@@ -66,6 +66,13 @@
         android:name="android.hardware.location.gps"
         android:required="false"/>
 
+    <queries>
+        <!-- The free camera mode of the end scan (burst-scan design 1). -->
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+    </queries>
+
     <application
         android:preserveLegacyExternalStorage="true"
         android:requestLegacyExternalStorage="true"

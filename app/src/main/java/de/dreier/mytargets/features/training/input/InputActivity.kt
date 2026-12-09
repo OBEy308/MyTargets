@@ -237,6 +237,9 @@ class InputActivity : ChildActivityBase(), TargetViewBase.OnEndFinishedListener,
         if (requestCode == PermissionUtils.REQUEST_CAMERA) {
             scanFlow.onCameraPermissionResult(PermissionUtils.isPermissionGranted(grantResults))
         }
+        if (requestCode == PermissionUtils.REQUEST_PHOTOS) {
+            scanFlow.onPhotosPermissionResult()
+        }
     }
 
     private fun saveCurrentEnd() {

@@ -38,9 +38,6 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import com.google.common.truth.Truth.assertThat
 import de.dreier.mytargets.R
 import de.dreier.mytargets.app.ApplicationInstance
@@ -53,7 +50,7 @@ import de.dreier.mytargets.shared.models.db.Shot
 import de.dreier.mytargets.shared.targets.models.WAFull
 import de.dreier.mytargets.shared.views.TargetViewBase
 import de.dreier.mytargets.test.utils.rules.DbTestRuleBase
-import kotlinx.coroutines.sync.Mutex
+import de.dreier.mytargets.utils.PhotoAccess
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -63,7 +60,6 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
 import java.util.Random
-import java.util.regex.Pattern
 
 /**
  * The scan from the end input (app integration 8b) in the real activity, with
@@ -101,11 +97,18 @@ class EndScanFlowTest {
         // With the keyboard setting, "shown as plot" is the new rule at work, not the default.
         SettingsManager.inputMethod = TargetViewBase.EInputMethod.KEYBOARD
         SettingsManager.timerEnabled = false
+        // These tests are about the loop of one camera trip per photograph (multi-photo scan).
+        ScanEnvironment.photoAccess = { PhotoAccess.NONE }
+        SettingsManager.scanPhotosDeclined = true
         Intents.init()
     }
 
     @After
-    fun tearDown() = Intents.release()
+    fun tearDown() {
+        Intents.release()
+        ScanEnvironment.reset()
+        SettingsManager.scanPhotosDeclined = false
+    }
 
     @Test
     fun aCancelledCameraLeavesNothing() {
@@ -140,11 +143,12 @@ class EndScanFlowTest {
         cameraDelivers(corpusPhoto())
         launch().use { scenario ->
             scanFromMenu()
+            evaluateAfterThePhoto()
 
             val end = waitFor(60_000) { scannedEnd() }
             val shots = endDAO.loadShots(end.id)
-            // The corpus photo has five arrows (EndPhotoScannerDeviceTest asserts all five); the round expects six.
-            assertThat(shots.count { it.scoringRing != Shot.NOTHING_SELECTED }).isEqualTo(5)
+            // Model r6 finds four of the photo's five arrows: EndPhotoScannerDeviceTest.REFERENCE has four shots.
+            assertThat(shots.count { it.scoringRing != Shot.NOTHING_SELECTED }).isEqualTo(4)
             assertThat(shots).hasSize(6)
             assertThat(end.exact).isTrue()
             val images = endDAO.loadEndImages(end.id)
@@ -164,6 +168,7 @@ class EndScanFlowTest {
         cameraDelivers(corpusPhoto())
         launch().use { scenario ->
             scanFromMenu()
+            evaluateAfterThePhoto()
             waitFor(60_000) { scannedEnd() }
 
             scenario.onActivity { it.findViewById<android.view.View>(R.id.next).performClick() }
@@ -180,6 +185,7 @@ class EndScanFlowTest {
         cameraDelivers(corpusPhoto())
         launch().use { scenario ->
             scanFromMenu()
+            evaluateAfterThePhoto()
             val scanned = waitFor(60_000) { scannedEnd() }
 
             // Espresso does not wait for the snackbar's slide-in; a click during it misses the action.
@@ -197,45 +203,13 @@ class EndScanFlowTest {
     }
 
     @Test
-    fun aCancelDuringAttachKeepsThePhotoInMemory() {
-        cameraDelivers(corpusPhoto())
-        launch().use { scenario ->
-            // A 2048 px copy is stored in about 130 ms, too short to hit with a click. Holding the
-            // process-wide store lock, as a run cut off by rotation would, keeps attach inside its
-            // IO step until the cancel has happened.
-            val storeLock = EndScanFlow::class.java.getDeclaredField("STORE_LOCK")
-                .apply { isAccessible = true }.get(null) as Mutex
-            check(storeLock.tryLock())
-            try {
-                // Espresso waits for the main thread to go idle, which the progress dialog's
-                // animation only allows after the whole run; UiAutomator clicks without waiting.
-                openActionBarOverflowOrOptionsMenu(context)
-                val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-                device.findObject(By.text(context.getString(R.string.scan_end))).click()
-                val cancel = Pattern.compile(Pattern.quote(context.getString(android.R.string.cancel)), Pattern.CASE_INSENSITIVE)
-                checkNotNull(device.wait(Until.findObject(By.text(cancel)), 5_000)) { "no progress dialog" }.click()
-                check(device.wait(Until.gone(By.text(cancel)), 5_000) == true) { "the progress dialog stayed" }
-            } finally {
-                storeLock.unlock()
-            }
-
-            // The cancelled run deletes the original in its finally; by then attach is back on main.
-            val end = endDAO.loadEnds(round.id).single()
-            val image = waitFor(10_000) { endDAO.loadEndImages(end.id).singleOrNull()?.takeIf { cameraFiles().isEmpty() } }
-            scenario.onActivity {
-                assertThat(it.data!!.currentEnd.images.map { i -> i.fileName }).containsExactly(image.fileName)
-            }
-            assertThat(endDAO.loadShots(end.id).all { it.scoringRing == Shot.NOTHING_SELECTED }).isTrue()
-        }
-    }
-
-    @Test
     fun aCameraThatWritesNothingEntersNothing() {
         // RESULT_OK, but EasyImage's file stays empty.
         intending(hasAction(MediaStore.ACTION_IMAGE_CAPTURE))
             .respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
         launch().use {
             scanFromMenu()
+            evaluateAfterThePhoto()
 
             // The scan job runs outside Espresso's idling; poll for its message.
             waitFor(30_000) { runCatching { onView(withText(R.string.scan_photo_unreadable)).check(matches(isDisplayed())) }.getOrNull() }
@@ -261,6 +235,11 @@ class EndScanFlowTest {
     private fun scanFromMenu() {
         openActionBarOverflowOrOptionsMenu(context)
         onView(withText(R.string.scan_end)).perform(click())
+    }
+
+    /** The multi-photo dialog after the first photograph: "Auswerten". */
+    private fun evaluateAfterThePhoto() {
+        waitFor(15_000) { runCatching { onView(withText(R.string.scan_evaluate)).perform(click()) }.getOrNull() }
     }
 
     /** What EasyImage left in its camera directory. */

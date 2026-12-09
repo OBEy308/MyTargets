@@ -35,6 +35,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.uiautomator.UiDevice
 import com.google.common.truth.Truth.assertThat
 import de.dreier.mytargets.R
 import de.dreier.mytargets.app.ApplicationInstance
@@ -110,11 +111,10 @@ class BurstScanFlowTest {
             }
         }
 
-        override suspend fun copyTo(photo: GalleryPhoto, dir: File): File? {
+        override suspend fun copyTo(photo: GalleryPhoto, target: File): File? {
             if (photo.id in unreadable) return null
             copied += photo.id
-            dir.mkdirs()
-            return sources[(photo.id - 1).toInt()].copyTo(File(dir, "burst-${photo.id}.jpg"), overwrite = true)
+            return sources[(photo.id - 1).toInt()].copyTo(target, overwrite = true)
         }
     }
 
@@ -248,6 +248,43 @@ class BurstScanFlowTest {
     }
 
     @Test
+    fun aDeclinedPhotoPermissionIsRememberedAndTheLoopRuns() {
+        ScanEnvironment.photoAccess = { PhotoAccess.NONE }
+        intending(hasAction(MediaStore.ACTION_IMAGE_CAPTURE))
+            .respondWith(Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null))
+        launch().use {
+            scanFromMenu()
+            onView(withText(R.string.scan_photos_rationale)).check(androidx.test.espresso.assertion.ViewAssertions.matches(androidx.test.espresso.matcher.ViewMatchers.isDisplayed()))
+            onView(withText(android.R.string.ok)).perform(click())
+            dismissSystemPermissionDialog()
+
+            waitFor(10_000) { SettingsManager.scanPhotosDeclined.takeIf { it } }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            intended(hasAction(MediaStore.ACTION_IMAGE_CAPTURE))
+            intended(hasAction(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), times(0))
+        }
+    }
+
+    @Test
+    fun aGrantedPhotoPermissionOpensTheFreeCamera() {
+        var access = PhotoAccess.NONE
+        ScanEnvironment.photoAccess = { access }
+        use(FakeGallery(1))
+        launch().use {
+            scanFromMenu()
+            onView(withText(android.R.string.ok)).perform(click())
+            // What the system dialog would grant; the answer itself is read from photoAccess.
+            access = PhotoAccess.FULL
+            dismissSystemPermissionDialog()
+
+            val end = waitFor(60_000) { scannedEnd() }
+            intended(hasAction(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+            assertThat(endDAO.loadEndImages(end.id)).hasSize(1)
+            assertThat(SettingsManager.scanPhotosDeclined).isFalse()
+        }
+    }
+
+    @Test
     fun galleryPhotosAreNeverDeleted() {
         val gallery = use(FakeGallery(2))
         launch().use { scenario ->
@@ -286,6 +323,12 @@ class BurstScanFlowTest {
     @Suppress("UNUSED_PARAMETER")
     private fun backFromCamera(scenario: ActivityScenario<InputActivity>) {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    }
+
+    /** Back on the system's permission question: its answer reaches the activity as "not granted". */
+    private fun dismissSystemPermissionDialog() {
+        SystemClock.sleep(1_500)
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
     }
 
     private fun scanCopies(): List<File> = File(context.cacheDir, "scan").listFiles().orEmpty().toList()

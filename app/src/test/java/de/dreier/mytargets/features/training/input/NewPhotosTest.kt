@@ -33,7 +33,7 @@ class NewPhotosTest {
         override suspend fun takenBetween(from: Long, to: Long): List<GalleryPhoto> =
             answers[minOf(queries++, answers.size - 1)].filter { it.takenAt in from..to }
 
-        override suspend fun copyTo(photo: GalleryPhoto, dir: File): File? = null
+        override suspend fun copyTo(photo: GalleryPhoto, target: File): File? = null
     }
 
     /** A clock that only moves when the code under test sleeps. */
@@ -129,5 +129,16 @@ class NewPhotosTest {
         val clock = FakeClock(20_000)
         val chosen = await(FakeGallery(listOf(listOf(photo(8_500)))), clock)
         assertEquals(listOf(8_500L), chosen.photos.map { it.takenAt })
+    }
+
+    @Test
+    fun theSameGalleryPhotoInTwoScansGetsTwoNames() {
+        // The stored end image is named after the copy: one name per scan, or two ends share a file.
+        assertTrue(scanCopyName(startedAt = 1_000, id = 5) != scanCopyName(startedAt = 2_000, id = 5))
+    }
+
+    @Test
+    fun aRecollectOfTheSameScanKeepsTheName() {
+        assertEquals(scanCopyName(startedAt = 1_000, id = 5), scanCopyName(startedAt = 1_000, id = 5))
     }
 }

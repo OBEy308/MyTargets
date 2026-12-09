@@ -267,7 +267,7 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         activity.lifecycleScope.launch {
             try {
                 val chosen = awaitScanPhotos(gallery, startedAt, returnedAt, System::currentTimeMillis) { delay(it) }
-                val copies = chosen.photos.mapNotNull { gallery.copyTo(it, File(activity.cacheDir, SCAN_DIR)) }
+                val copies = chosen.photos.mapNotNull { gallery.copyTo(it, File(File(activity.cacheDir, SCAN_DIR), scanCopyName(startedAt, it.id))) }
                 if (pending != p) {
                     // Another scan meanwhile: these copies are nobody's.
                     copies.forEach { it.delete() }

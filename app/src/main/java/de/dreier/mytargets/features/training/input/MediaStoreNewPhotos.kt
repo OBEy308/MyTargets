@@ -72,10 +72,9 @@ class MediaStoreNewPhotos(context: Context) : NewPhotos {
         } ?: emptyList()
     }
 
-    override suspend fun copyTo(photo: GalleryPhoto, dir: File): File? = withContext(Dispatchers.IO) {
-        val target = File(dir, "burst-${photo.id}.jpg")
+    override suspend fun copyTo(photo: GalleryPhoto, target: File): File? = withContext(Dispatchers.IO) {
         try {
-            dir.mkdirs()
+            target.parentFile?.mkdirs()
             val input = resolver.openInputStream(ContentUris.withAppendedId(Media.EXTERNAL_CONTENT_URI, photo.id))
                 ?: return@withContext null
             input.use { source -> target.outputStream().use { source.copyTo(it) } }

@@ -40,9 +40,16 @@ interface NewPhotos {
     /** Photographs under DCIM taken in [from, to], also those still being written; any order. */
     suspend fun takenBetween(from: Long, to: Long): List<GalleryPhoto>
 
-    /** Copies [photo] into [dir]; null if it cannot be read. */
-    suspend fun copyTo(photo: GalleryPhoto, dir: File): File?
+    /** Copies [photo] to [target]; null if it cannot be read. */
+    suspend fun copyTo(photo: GalleryPhoto, target: File): File?
 }
+
+/**
+ * The copy's file name, and through EndPhotoStore.nameFor the stored end image's:
+ * unique per scan (two scans of the same gallery photo, MediaStore ids starting over
+ * after a restore) and the same again when a scan collects a second time.
+ */
+fun scanCopyName(startedAt: Long, id: Long): String = "burst-$startedAt-$id.jpg"
 
 /** What a burst scan evaluates: at most [PendingScan.MAX_PHOTOS], oldest first, out of [taken] finished ones. */
 data class ScanPhotos(val photos: List<GalleryPhoto>, val taken: Int)

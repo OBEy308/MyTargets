@@ -63,7 +63,7 @@ class MediaStoreNewPhotosTest {
             val found = MediaStoreNewPhotos(context).takenBetween(now - 2000, now + 1000)
             val photo = found.singleOrNull { it.displayName == "burst-test-$now.jpg" }
             assertThat(photo).isNotNull()
-            val copy = MediaStoreNewPhotos(context).copyTo(photo!!, dir)
+            val copy = MediaStoreNewPhotos(context).copyTo(photo!!, File(dir, "copy.jpg"))
             assertThat(copy).isNotNull()
             assertThat(copy!!.readBytes()).isEqualTo(bytes)
             // The gallery photograph is still there.

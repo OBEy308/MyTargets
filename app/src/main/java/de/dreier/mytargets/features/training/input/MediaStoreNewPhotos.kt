@@ -81,11 +81,11 @@ class MediaStoreNewPhotos(context: Context) : NewPhotos {
             input.use { source -> target.outputStream().use { source.copyTo(it) } }
             target
         } catch (e: IOException) {
-            Timber.w(e, "Photograph %s could not be copied", photo.displayName)
+            Timber.w("Photograph %d could not be copied: %s", photo.id, e.javaClass.simpleName)
             target.delete()
             null
         } catch (e: SecurityException) {
-            Timber.w(e, "Photograph %s may not be read", photo.displayName)
+            Timber.w("Photograph %d may not be read: %s", photo.id, e.javaClass.simpleName)
             target.delete()
             null
         }

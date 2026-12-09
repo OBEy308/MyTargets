@@ -30,6 +30,9 @@ data class PendingPhoto(val originalPath: String, val storedImageName: String?)
  * @param photos the photographs taken so far, in order
  * @param capturing photographs are being taken: the camera is open or the dialog
  *   "Photo N taken" is up; false from "Auswerten" on
+ * @param startedAt when the camera app was opened in its free mode (burst-scan design): the
+ *   photographs are collected from the gallery after the return; null in the loop of
+ *   one photograph per camera trip
  * @param candidates non-null while the face choice is open: the discs offered
  *   (face-choice design); the originals are kept until the choice is made
  * @param faceHint the face the user tapped, relative to the photograph [hintIndex]
@@ -40,6 +43,7 @@ data class PendingScan(
     val endId: Long,
     val photos: List<PendingPhoto>,
     val capturing: Boolean,
+    val startedAt: Long? = null,
     val candidates: List<FaceCandidate>? = null,
     val faceHint: Vec2? = null,
     val hintIndex: Int? = null
@@ -77,6 +81,7 @@ data class PendingScan(
         putStringArray(ORIGINAL_PATHS, photos.map { it.originalPath }.toTypedArray())
         putStringArray(STORED_IMAGE_NAMES, photos.map { it.storedImageName ?: "" }.toTypedArray())
         putBoolean(CAPTURING, capturing)
+        startedAt?.let { putLong(STARTED_AT, it) }
         candidateValues()?.let { putDoubleArray(CANDIDATES, it) }
         faceHint?.let { putDoubleArray(FACE_HINT, doubleArrayOf(it.x, it.y)) }
         hintIndex?.let { putInt(HINT_INDEX, it) }
@@ -93,6 +98,7 @@ data class PendingScan(
         private const val ORIGINAL_PATHS = "original_paths"
         private const val STORED_IMAGE_NAMES = "stored_image_names"
         private const val CAPTURING = "capturing"
+        private const val STARTED_AT = "started_at"
         private const val HINT_INDEX = "hint_index"
         // Single-photo keys of the previous version, still read.
         private const val ORIGINAL_PATH = "original_path"
@@ -126,6 +132,7 @@ data class PendingScan(
                 bundle.getLong(END_ID),
                 photos,
                 capturing,
+                if (bundle.containsKey(STARTED_AT)) bundle.getLong(STARTED_AT) else null,
                 candidatesOf(bundle.getDoubleArray(CANDIDATES)),
                 hint,
                 // A hint from the previous version was always on its one photograph.

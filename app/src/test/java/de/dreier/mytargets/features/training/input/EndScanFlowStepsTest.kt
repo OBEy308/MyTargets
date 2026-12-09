@@ -18,6 +18,7 @@ package de.dreier.mytargets.features.training.input
 import de.dreier.mytargets.detection.geometry.Vec2
 import de.dreier.mytargets.detection.registration.FaceCandidate
 import de.dreier.mytargets.features.detection.ScanMessage
+import de.dreier.mytargets.utils.PhotoAccess
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -25,6 +26,36 @@ import kotlin.test.assertEquals
 class EndScanFlowStepsTest {
 
     private val empty = PendingScan(endId = 7L, photos = emptyList(), capturing = true)
+
+    @Test
+    fun aFreeScanWithoutPhotosCollects() {
+        assertEquals(ResumeStep.COLLECT_PHOTOS, resumeStep(empty.copy(startedAt = 5L)))
+    }
+
+    @Test
+    fun aFreeScanWithItsPhotosGoesOnAsBefore() {
+        val collected = empty.copy(startedAt = 5L, photos = listOf(PendingPhoto("/a.jpg", null)), capturing = false)
+        assertEquals(ResumeStep.EVALUATE, resumeStep(collected))
+    }
+
+    @Test
+    fun scanModeTable() {
+        for (camera in listOf(true, false)) for (access in PhotoAccess.values()) for (declined in listOf(true, false)) {
+            val expected = when {
+                !camera -> ScanMode.LOOP
+                access == PhotoAccess.FULL -> ScanMode.FREE
+                access == PhotoAccess.PARTIAL -> ScanMode.LOOP
+                declined -> ScanMode.LOOP
+                else -> ScanMode.ASK_PHOTOS
+            }
+            assertEquals(expected, scanMode(camera, access, declined), "camera=$camera access=$access declined=$declined")
+        }
+    }
+
+    @Test
+    fun aGrantedPermissionAfterADeclineCountsAgain() {
+        assertEquals(ScanMode.FREE, scanMode(stillCameraAvailable = true, access = PhotoAccess.FULL, declined = true))
+    }
 
     @Test
     fun noPhotographYetWaitsForTheCamera() {

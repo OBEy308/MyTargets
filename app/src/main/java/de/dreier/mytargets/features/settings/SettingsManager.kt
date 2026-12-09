@@ -61,6 +61,7 @@ object SettingsManager {
     const val KEY_INPUT_TARGET_ZOOM = "input_target_zoom"
     const val KEY_INPUT_KEYBOARD_TYPE = "input_keyboard_type"
     private const val KEY_INPUT_KEEP_ABOVE_LOCKSCREEN = "input_keep_above_lockscreen"
+    private const val KEY_SCAN_PHOTOS_DECLINED = "scan_photos_declined"
     private const val KEY_INPUT_SUMMARY_SHOW_END = "input_summary_show_end"
     private const val KEY_INPUT_SUMMARY_SHOW_ROUND = "input_summary_show_round"
     private const val KEY_INPUT_SUMMARY_SHOW_TRAINING = "input_summary_show_training"
@@ -204,6 +205,11 @@ object SettingsManager {
     var endCount: Int
         get() = lastUsed[KEY_END_COUNT, 10]
         set(value) = lastUsed.set(KEY_END_COUNT, value)
+
+    /** The photo permission for the burst scan was declined: never asked again (burst-scan design 7). */
+    var scanPhotosDeclined: Boolean
+        get() = preferences[KEY_SCAN_PHOTOS_DECLINED, false]
+        set(value) = preferences.set(KEY_SCAN_PHOTOS_DECLINED, value)
 
     var inputMethod: TargetViewBase.EInputMethod
         get() = if (preferences[KEY_INPUT_MODE, false]) KEYBOARD else PLOTTING

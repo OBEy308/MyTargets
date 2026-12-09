@@ -39,6 +39,7 @@ import de.dreier.mytargets.features.detection.ScanSupport
 import de.dreier.mytargets.shared.models.db.EndImage
 import de.dreier.mytargets.shared.models.db.Shot
 import de.dreier.mytargets.utils.PermissionUtils
+import de.dreier.mytargets.utils.PhotoAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -365,6 +366,8 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
         }
         when (resumeStep(p)) {
             ResumeStep.WAIT_FOR_CAMERA -> Unit
+            // Nothing starts a free scan yet.
+            ResumeStep.COLLECT_PHOTOS -> Unit
             ResumeStep.CAPTURE_DIALOG -> showCaptureDialog()
             // The face choice was open when the activity went away: ask again, no new scan.
             ResumeStep.CHOOSE_FACE -> chooseFace(p)
@@ -744,6 +747,9 @@ class EndScanFlow(private val activity: AppCompatActivity, private val host: Hos
 
 /** What [EndScanFlow.resume] brings back for a pending scan. */
 internal enum class ResumeStep {
+    /** Back from the camera app in its free mode: the new photographs are fetched from the gallery. */
+    COLLECT_PHOTOS,
+
     /** No photograph yet: the camera is open or about to open. */
     WAIT_FOR_CAMERA,
 
@@ -758,6 +764,7 @@ internal enum class ResumeStep {
 }
 
 internal fun resumeStep(p: PendingScan): ResumeStep = when {
+    p.capturing && p.startedAt != null && p.photos.isEmpty() -> ResumeStep.COLLECT_PHOTOS
     p.photos.isEmpty() -> ResumeStep.WAIT_FOR_CAMERA
     p.capturing -> ResumeStep.CAPTURE_DIALOG
     p.candidates != null -> ResumeStep.CHOOSE_FACE
@@ -770,6 +777,26 @@ internal fun resumeStep(p: PendingScan): ResumeStep = when {
  */
 internal fun afterScan(message: ScanMessage, hinted: Boolean): ScanMessage =
     if (hinted && message is ScanMessage.ChooseFace) ScanMessage.FaceMismatch else message
+
+/** How a new scan takes its photographs (burst-scan design, decisions 7 and 8). */
+internal enum class ScanMode {
+    /** The camera app in its free mode, the photographs from the gallery afterwards. */
+    FREE,
+
+    /** Ask for the photo permission first; the answer decides between FREE and LOOP. */
+    ASK_PHOTOS,
+
+    /** One camera trip per photograph with the dialog, as in the multi-photo scan. */
+    LOOP
+}
+
+/** Partial access hides new photographs, so it counts like none; a declined permission is not asked again. */
+internal fun scanMode(stillCameraAvailable: Boolean, access: PhotoAccess, declined: Boolean): ScanMode = when {
+    !stillCameraAvailable -> ScanMode.LOOP
+    access == PhotoAccess.FULL -> ScanMode.FREE
+    access == PhotoAccess.PARTIAL || declined -> ScanMode.LOOP
+    else -> ScanMode.ASK_PHOTOS
+}
 
 /** What the answer to the camera permission leads to. */
 internal enum class PermissionStep {

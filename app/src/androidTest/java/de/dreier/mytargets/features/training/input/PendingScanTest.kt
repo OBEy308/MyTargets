@@ -52,6 +52,24 @@ class PendingScanTest {
     }
 
     @Test
+    fun startedAtSurvivesTheBundle() {
+        val scan = PendingScan(endId = 42, photos = emptyList(), capturing = true, startedAt = 1_796_826_508_412L)
+
+        assertThat(PendingScan.fromBundle(throughParcel(scan.toBundle()))).isEqualTo(scan)
+    }
+
+    @Test
+    fun anOldBundleHasNoStartedAt() {
+        val old = Bundle().apply {
+            putLong("end_id", 42)
+            putStringArray("original_paths", emptyArray())
+            putBoolean("capturing", true)
+        }
+
+        assertThat(PendingScan.fromBundle(old)!!.startedAt).isNull()
+    }
+
+    @Test
     fun hintIndexSurvivesTheBundle() {
         val scan = PendingScan(
             endId = 42,

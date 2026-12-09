@@ -551,3 +551,37 @@ zählen Fehlfunde anders als der Korpuslauf (jeder Peak über der Schwelle bis
 zur Pfeilzahl, auch außerhalb der Auflage); verglichen wird nur innerhalb
 derselben Tabelle. Offen für die App: der Ablauf mit einem zweiten Foto, die
 doppelte Rechenzeit, und was geschieht, wenn eine Aufnahme nicht registriert.
+
+## Nachtrag 2026-12-09: Hallenserie vom 8.12., erster Mehrfoto-Scan
+
+Am 8.12.2026 lief zum ersten Mal der Mehrfoto-Scan aus
+`docs/design/2026-12-03-multi-photo-scan-design.md` im Training: zwei App-Fotos
+je Passe, die Heatmaps gemittelt, r6, nicht korrigiert. Dazu jede Passe aus
+zwei bis drei Positionen mit der Kamera (38 Fotos, 18 Passen, Korpus-Commit
+4ab3579, 0,6 bis 16,9 Grad, eine Ansicht leicht schräg). Neun Passen stehen in
+der App, neun hat der Schütze nur fotografiert, um den Ablauf nicht
+aufzuhalten. r6 hat die Serie nicht gesehen.
+
+| Messung | gefunden | Fehlfunde |
+|---|---|---|
+| Mehrfoto-Scan in der App (9 Passen) | 32 / 32 | 1 |
+| Korpuslauf je Kamerafoto | 115 / 128 | 5 auf 38 Ansichten |
+| `MultiViewCorpusRun`, eine Ansicht (18 Passen) | 54 / 60 (90,0 %) | 0,13 je Passe |
+| `MultiViewCorpusRun`, Heatmaps gemittelt | 56 / 60 (93,3 %) | 0,17 je Passe |
+
+Der eine Fehlfund der App: in einer Runde mit 6 Pfeilen hat der Schütze 5
+geschossen, und die Auswahl füllt den sechsten Platz mit einem alten Loch,
+weil sie immer so viele Peaks nimmt, wie die Runde Pfeile hat
+(`peaks.take(expectedShots)`). Umgekehrt steckten in einer nur fotografierten
+Passe vier Pfeile in einer Runde mit drei; der Scan hätte einen davon
+stillschweigend weggelassen. Die Pfeilzahl der Runde als Obergrenze statt als
+Soll zu behandeln, ist als eigene Änderung vorgesehen.
+
+Alle 38 Ansichten registrieren die gemeinte Auflage; die Pins ändern sich nur
+in den Zählungen (RealCorpusTest 439/431/8, FootPoint 422, Roll 377
+Ansichten/355 verankert bei unveränderten Spreizungen 5,1 und 4,6 Grad); die
+schräge Gruppe wächst um die eine leicht schräge Ansicht auf 95 Fotos und
+539 Treffer, 392 gefunden bei 15 Fehlfunden. `MultiViewCorpusRun` zählt den
+8.12. zu den ungesehenen Hallenserien; über alle vier (57 Passen, 122
+Ansichten, 247 Pfeile) findet eine Ansicht 81,6 % bei 0,20 Fehlfunden je
+Passe, das Mittel 87,0 % bei 0,14.

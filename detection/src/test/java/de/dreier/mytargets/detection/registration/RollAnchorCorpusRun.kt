@@ -287,7 +287,12 @@ class RollAnchorCorpusRun {
          * 2.12., 77 views with clicked tips, two to three per end): all register
          * on the meant face, 339 views in 134 ends with at least two views, 317
          * anchored; the spreads stay at 5.1 and 4.6 degrees.
+         *
+         * Set again on 2026-12-09 (corpus 4ab3579, the hall series of 8.12.,
+         * 38 views with clicked tips, two to three per end): all register on the
+         * meant face and all are anchored, 377 views in 152 ends with at least
+         * two views, 355 anchored; the spreads stay at 5.1 and 4.6 degrees.
          */
-        val PINS = RollPins(views = 339, anchored = 317)
+        val PINS = RollPins(views = 377, anchored = 355)
     }
 }

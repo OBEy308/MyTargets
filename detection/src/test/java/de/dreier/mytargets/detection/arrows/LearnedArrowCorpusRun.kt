@@ -368,7 +368,14 @@ class LearnedArrowCorpusRun {
          * Frontal: 995 of 1380 at 71 false positives. The new series on their
          * own, with the app's registration: 1.12. 82 of 100 at 4, 2.12. 204 of
          * 264 at 12.
+         *
+         * Set again on 2026-12-09 (corpus 4ab3579, the hall series of 8.12.,
+         * which r6 never saw): one of its 38 views is leicht-schraeg (17
+         * degrees, three hits, all matched), so the group grows to 95
+         * photographs and 539 hits, 392 matched at 15 false positives, ring
+         * values 242 of 246. Frontal: 1107 of 1505 at 76 false positives. The
+         * new series on its own: 115 of 128 at 5 on 38 views.
          */
-        val PINS = ArrowPins(photographs = 94, listed = 536, matched = 389, falsePositives = 15, correctScores = 239, comparableScores = 243, medianErrorBound = 0.008383, p95ErrorBound = 0.017828)
+        val PINS = ArrowPins(photographs = 95, listed = 539, matched = 392, falsePositives = 15, correctScores = 242, comparableScores = 246, medianErrorBound = 0.008355, p95ErrorBound = 0.017827)
     }
 }

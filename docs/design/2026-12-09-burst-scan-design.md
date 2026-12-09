@@ -222,3 +222,17 @@ Die Auswahl (Zeitfenster, Ordner, „die letzten 6“) ist eine reine Funktion
   Schütze einmal umstellen.
 - Die Uhr: `DATE_TAKEN` kommt aus der Kamera-App, `startedAt` aus der App,
   beide aus derselben Systemuhr. Die 2 s Vorlauf decken Rundungen ab.
+
+## Nachtrag 2026-12-09: Versuch auf dem S25
+
+Wegwerf-Test (nicht committet): `startActivityForResult` mit
+`INTENT_ACTION_STILL_IMAGE_CAMERA` aus der App, drei Fotos, dann Zurück.
+
+- Die Samsung-Kamera öffnet im normalen Fotomodus; drei Fotos ohne Häkchen.
+- Die App wurde erst mit Zurück wieder `resumed` (11,7 s nach dem Start, nach
+  dem dritten Foto). Ein Ergebnis kam vorher nicht an.
+- Die erste Abfrage, rund 90 ms nach `onResume`, fand alle drei Fotos fertig:
+  `IS_PENDING = 0`, `RELATIVE_PATH = DCIM/Camera/`, `image/jpeg`,
+  `DATE_TAKEN` 5,4 / 7,6 / 10,0 s nach `startedAt`. In 4 s kam nichts dazu.
+- Damit gelten die Entscheidungen 1 bis 3 wie geschrieben; das Warten aus
+  Entscheidung 3 bleibt als Sicherung für langsamere Fälle.

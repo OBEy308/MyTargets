@@ -31,6 +31,9 @@ import java.util.zip.ZipOutputStream
  */
 object DonationPackage {
 
+    /** Temp files of a donation start with this; [DonationUpload] clears leftovers. */
+    const val PREFIX = "donation-"
+
     /**
      * Only the app's own scan copies (re-encoded, see EndPhotoStore), and of
      * those none that carries a location: photos attached by hand keep their
@@ -39,7 +42,8 @@ object DonationPackage {
     private fun donatable(file: File): Boolean {
         if (!file.isFile || !file.name.startsWith("scan-")) return false
         return try {
-            ExifInterface(file.path).latLong == null
+            val exif = ExifInterface(file.path)
+            GPS_TAGS.none { exif.getAttribute(it) != null }
         } catch (e: IOException) {
             false
         }
@@ -47,14 +51,23 @@ object DonationPackage {
 
     /** Returns the ZIP in [cacheDir]; the caller deletes it. Missing images are skipped. */
     @Throws(IOException::class)
-    fun build(dbFile: File, imageFiles: List<File>, cacheDir: File): File {
-        val copy = File(cacheDir, "donation.db")
-        val zip = File(cacheDir, "donation.zip")
+    fun build(
+        dbFile: File,
+        imageFiles: List<File>,
+        cacheDir: File,
+        copyDatabase: (from: File, to: File) -> Unit = { from, to -> from.copyTo(to, overwrite = true) }
+    ): File {
+        val copy = File.createTempFile(PREFIX, ".db", cacheDir)
+        val zip = File.createTempFile(PREFIX, ".zip", cacheDir)
         try {
-            dbFile.copyTo(copy, overwrite = true)
+            copyDatabase(dbFile, copy)
             SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                // Overwrite what is erased and drop free pages, whatever the
+                // phone's SQLite was built with.
+                db.rawQuery("PRAGMA secure_delete = ON", null).use { it.moveToFirst() }
                 db.execSQL("UPDATE Training SET location = '', archerSignatureId = NULL, witnessSignatureId = NULL")
                 db.execSQL("DELETE FROM Signature")
+                db.execSQL("VACUUM")
             }
             ZipOutputStream(BufferedOutputStream(FileOutputStream(zip))).use { out ->
                 out.putNextEntry(ZipEntry("data.db"))
@@ -72,4 +85,13 @@ object DonationPackage {
             for (suffix in listOf("", "-journal", "-wal", "-shm")) File(copy.path + suffix).delete()
         }
     }
+
+    private val GPS_TAGS = listOf(
+        ExifInterface.TAG_GPS_LATITUDE,
+        ExifInterface.TAG_GPS_LONGITUDE,
+        ExifInterface.TAG_GPS_ALTITUDE,
+        ExifInterface.TAG_GPS_AREA_INFORMATION,
+        ExifInterface.TAG_GPS_DEST_LATITUDE,
+        ExifInterface.TAG_GPS_DEST_LONGITUDE
+    )
 }

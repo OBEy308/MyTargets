@@ -74,7 +74,8 @@ object EndPhotoStore {
             val to = ExifInterface(copy.path)
             for (tag in CARRIED_EXIF_TAGS) from.getAttribute(tag)?.let { to.setAttribute(tag, it) }
             to.saveAttributes()
-        } catch (e: IOException) {
+        } catch (e: Exception) {
+            // Missing metadata never blocks a scan.
             Timber.w(e, "camera EXIF not carried to %s", copy.name)
         }
     }

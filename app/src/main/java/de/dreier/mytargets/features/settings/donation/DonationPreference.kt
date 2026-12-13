@@ -62,7 +62,8 @@ object DonationPreference {
             val result = try {
                 DonationUpload.donate(context.applicationContext)
             } finally {
-                progress.dismiss()
+                // The activity may be gone (theme or language change while sending).
+                if (progress.isShowing) runCatching { progress.dismiss() }
             }
             if (!fragment.isAdded) return@launch
             val builder = AlertDialog.Builder(fragment.requireContext()).setTitle(R.string.donation_title)

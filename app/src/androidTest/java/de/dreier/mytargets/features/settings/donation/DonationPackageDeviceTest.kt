@@ -130,4 +130,22 @@ class DonationPackageDeviceTest {
         outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         bitmap.recycle()
     }
+
+    @Test
+    fun packageKeepsNoErasedBytes() {
+        val zip = build()
+
+        val raw = ZipFile(zip).use { z -> z.getInputStream(z.getEntry("data.db")).use { it.readBytes() } }
+        val text = String(raw, Charsets.ISO_8859_1)
+        assertThat(text).doesNotContain("Hannover")
+        assertThat(text).doesNotContain("Erika")
+    }
+
+    @Test
+    fun packageCopiesTheDatabaseThroughTheGivenCopier() {
+        var copies = 0
+        DonationPackage.build(db, listOf(photo), cache) { from, to -> copies++; from.copyTo(to, overwrite = true) }
+
+        assertThat(copies).isEqualTo(1)
+    }
 }

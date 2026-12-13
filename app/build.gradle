@@ -44,10 +44,10 @@ android {
         versionCode 350
             versionName "3.5.0"
         vectorDrawables.useSupportLibrary true
-        // Data donation (docs/design/2026-12-13-data-donation-design.md): from
-        // gradle-local.properties, empty without it, which hides the entry.
-        buildConfigField "String", "DONATION_URL", javaString(project.findProperty("DONATION_URL"))
-        buildConfigField "String", "DONATION_PASSWORD", javaString(project.findProperty("DONATION_PASSWORD"))
+        // Data donation (docs/design/2026-12-13-data-donation-design.md): empty,
+        // which hides the entry; only the debug (beta) build carries the link.
+        buildConfigField "String", "DONATION_URL", '""'
+        buildConfigField "String", "DONATION_PASSWORD", '""'
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments = ["room.schemaLocation": "$projectDir/schemas".toString()]
@@ -94,6 +94,9 @@ android {
         debug {
             applicationIdSuffix '.debug'
             signingConfig signingConfigs.debug
+            // The beta's data donation link, from gradle-local.properties (empty without it).
+            buildConfigField "String", "DONATION_URL", javaString(project.findProperty("DONATION_URL"))
+            buildConfigField "String", "DONATION_PASSWORD", javaString(project.findProperty("DONATION_PASSWORD"))
             enableUnitTestCoverage true
             enableAndroidTestCoverage true
             // x86_64 keeps the detection running in the emulator (arrow design, APK-Größe).

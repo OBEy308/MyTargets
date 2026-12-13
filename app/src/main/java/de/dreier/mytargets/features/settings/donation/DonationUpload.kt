@@ -85,15 +85,19 @@ object DonationUpload {
     /** Packs and sends everything; the ZIP is gone afterwards either way. */
     suspend fun donate(context: Context): Result = withContext(Dispatchers.IO) {
         val app = context.applicationContext
+        app.cacheDir.listFiles { f -> f.name.startsWith(DonationPackage.PREFIX) }?.forEach { it.delete() }
         val images = ApplicationInstance.db.imageDAO().loadAllFileNames().map { File(app.filesDir, it) }
         val zip = try {
-            DonationPackage.build(app.getDatabasePath(AppDatabase.DATABASE_FILE_NAME), images, app.cacheDir)
-        } catch (e: IOException) {
+            // An exclusive transaction keeps writers out while the file is copied.
+            DonationPackage.build(app.getDatabasePath(AppDatabase.DATABASE_FILE_NAME), images, app.cacheDir) { from, to ->
+                ApplicationInstance.db.runInTransaction { from.copyTo(to, overwrite = true) }
+            }
+        } catch (e: Exception) {
             return@withContext Result.Failed(null, e.message ?: e.javaClass.simpleName)
         }
         try {
             val name = fileName(installId(PreferenceManager.getDefaultSharedPreferences(app)), LocalDateTime.now())
-            val client = OkHttpClient.Builder().writeTimeout(5, TimeUnit.MINUTES).build()
+            val client = OkHttpClient.Builder().writeTimeout(5, TimeUnit.MINUTES).readTimeout(2, TimeUnit.MINUTES).build()
             upload(client, BuildConfig.DONATION_URL, BuildConfig.DONATION_PASSWORD, name, zip)
         } finally {
             zip.delete()

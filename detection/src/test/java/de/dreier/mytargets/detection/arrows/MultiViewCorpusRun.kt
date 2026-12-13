@@ -247,7 +247,7 @@ class MultiViewCorpusRun {
     )
 
     private companion object {
-        val HALL_SERIES = listOf("2026-11-27", "2026-12-01", "2026-12-02")
+        val HALL_SERIES = listOf("2026-11-27", "2026-12-01", "2026-12-02", "2026-12-08", "2026-12-11")
 
         /** The design's "at most as many false positives per end", with room for rounding. */
         const val MAX_EXTRA_FP_PER_END = 0.05
@@ -266,7 +266,25 @@ class MultiViewCorpusRun {
          * it also counts the five ends with only one view (27.11. g03, g05,
          * g06, g07; 2.12. g22), which this run leaves out, and has no
          * placement and no forgiveness for unresolved arrows.
+         *
+         * Set again on 2026-12-09 (corpus 4ab3579, the hall series of 8.12.,
+         * which r6 never saw, joins HALL_SERIES): 157 ends, 361 views, 748
+         * listed hits; single 556.42 (74.4 %) at 35.92 false positives,
+         * averaged 603 (80.6 %) at 25. The 8.12. series on its own, 18 ends /
+         * 38 views / 60 hits: single 54 (90.0 %) at 0.13 false positives per
+         * end, averaged 56 (93.3 %) at 0.17.
+         * The four unseen hall series together, 57 ends / 122 views / 247 hits:
+         * single 201.5 (81.6 %) at 0.20 per end, averaged 215 (87.0 %) at 0.14.
+         *
+         * Set again on 2026-12-13 (corpus c2a73b5, the hall series of 11.12.,
+         * which r6 never saw, joins HALL_SERIES): 177 ends, 418 views, 808
+         * listed hits; single 609.58 (75.4 %) at 37.75 false positives,
+         * averaged 658 (81.4 %) at 27. The 11.12. series on its own, 20 ends /
+         * 57 views / 60 hits: single 53.18 (88.6 %) at 0.09 false positives per
+         * end, averaged 55 (91.7 %) at 0.10, as the app's burst scan found.
+         * The five unseen hall series together, 77 ends / 179 views / 307 hits:
+         * single 254.67 (83.0 %) at 0.18 per end, averaged 270 (87.9 %) at 0.13.
          */
-        val PINS = MultiPins(ends = 139, views = 323, listed = 688, matchedSingle = 502.42, fpSingle = 33.58, matchedMean = 547, fpMean = 22)
+        val PINS = MultiPins(ends = 177, views = 418, listed = 808, matchedSingle = 609.58, fpSingle = 37.75, matchedMean = 658, fpMean = 27)
     }
 }

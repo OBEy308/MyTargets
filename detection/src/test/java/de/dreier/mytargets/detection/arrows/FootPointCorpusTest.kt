@@ -73,11 +73,11 @@ class FootPointCorpusTest {
                 .that(q.distanceTo(reference)).isAtMost(max(SEARCH_WINDOW, RELATIVE_BOUND * reference.length))
             checked++
         }
-        // 384 photographs in scope carry a view block at the committed corpus state of 2026-12-03 (67f56e3),
+        // 479 photographs in scope carry a view block at the committed corpus state of 2026-12-13 (c2a73b5),
         // the 23 of the series of 17.9., the 9 of 27.9., the 28 of 29.9., the 23 of the hall series of
-        // 6. and 7.10., the 107 of the hall series of November, the 12 of 27.11. and the 77 of 1. and
-        // 2.12. among them; all of those hold the bound.
-        assertThat(checked).isEqualTo(384)
+        // 6. and 7.10., the 107 of the hall series of November, the 12 of 27.11., the 77 of 1. and
+        // 2.12., the 38 of 8.12. and the 57 of 11.12. among them; all of those hold the bound.
+        assertThat(checked).isEqualTo(479)
     }
 
     private companion object {

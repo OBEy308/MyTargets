@@ -419,4 +419,13 @@
     <string name="scan_no_new_photo">Kein neues Foto gefunden</string>
     <string name="scan_partial_photo_access">Für den schnellen Scan in den Einstellungen Zugriff auf alle Fotos erlauben</string>
     <string name="scan_last_photos">Die letzten %1$d von %2$d Fotos werden ausgewertet</string>
+    <string name="donation_title">Daten spenden</string>
+    <string name="donation_summary">Fotos und Trainings an den Entwickler der Beta senden</string>
+    <string name="donation_confirm">Gesendet werden alle Trainings, Bögen und Pfeile dieser App und die Fotos der Pfeilerkennung, ohne Ort und ohne Unterschriften. Sie gehen an den Entwickler der Beta und helfen, die Pfeilerkennung zu verbessern.</string>
+    <string name="donation_send">Senden</string>
+    <string name="donation_progress">Wird gesendet …</string>
+    <string name="donation_done">Danke! Deine Daten sind angekommen.</string>
+    <string name="donation_failed">Senden hat nicht geklappt. Bitte Internetverbindung prüfen und erneut versuchen.</string>
+    <string name="donation_link_closed">Die Datenspende ist zurzeit geschlossen.</string>
+    <string name="donation_retry">Erneut versuchen</string>
 </resources>

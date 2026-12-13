@@ -17,9 +17,15 @@ package de.dreier.mytargets.features.settings
 
 import android.content.SharedPreferences
 
+import de.dreier.mytargets.features.settings.donation.DonationPreference
 import im.delight.android.languages.Language
 
 class MainSettingsFragment : SettingsFragmentBase() {
+
+    override fun onCreatePreferences() {
+        super.onCreatePreferences()
+        DonationPreference.attach(this)
+    }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
         super.onSharedPreferenceChanged(sharedPreferences, key)

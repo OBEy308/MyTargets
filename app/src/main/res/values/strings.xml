@@ -455,4 +455,13 @@
     <string name="scan_no_new_photo">No new photo found</string>
     <string name="scan_partial_photo_access">For the quick scan, allow access to all photos in the settings</string>
     <string name="scan_last_photos">Evaluating the last %1$d of %2$d photos</string>
+    <string name="donation_title">Donate data</string>
+    <string name="donation_summary">Send photos and trainings to the beta developer</string>
+    <string name="donation_confirm">All trainings, bows and arrows of this app and the photos of the arrow detection will be sent, without places and without signatures. They go to the beta developer and help to improve the arrow detection.</string>
+    <string name="donation_send">Send</string>
+    <string name="donation_progress">Sending …</string>
+    <string name="donation_done">Thank you! Your data has arrived.</string>
+    <string name="donation_failed">Sending did not work. Please check the internet connection and try again.</string>
+    <string name="donation_link_closed">Data donation is closed at the moment.</string>
+    <string name="donation_retry">Try again</string>
 </resources>

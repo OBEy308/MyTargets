@@ -293,6 +293,11 @@
         <Preference
             android:key="dummy"/>
     </PreferenceScreen>
+    <Preference
+        android:key="donation"
+        android:icon="@drawable/ic_backup_grey600_24dp"
+        android:summary="@string/donation_summary"
+        android:title="@string/donation_title"/>
     <!--suppress AndroidElementNotAllowed -->
     <de.dreier.mytargets.features.settings.LanguagePreference
         android:icon="@drawable/ic_language_grey600_24dp"

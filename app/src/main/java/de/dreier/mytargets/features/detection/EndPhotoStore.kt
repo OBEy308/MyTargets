@@ -25,6 +25,7 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import timber.log.Timber
 
 /**
  * Writes the copy of a scan photo that stays at the end (app integration 8b):
@@ -58,7 +59,24 @@ object EndPhotoStore {
         } finally {
             upright.recycle()
         }
+        carryCameraExif(original, file)
         return file.name
+    }
+
+    /**
+     * Focal length, camera and capture time follow the copy so the photo can be
+     * rectified later; GPS and everything else stay behind (data donation design).
+     * The pixels are already upright, so the orientation tag is not carried.
+     */
+    private fun carryCameraExif(original: File, copy: File) {
+        try {
+            val from = ExifInterface(original.path)
+            val to = ExifInterface(copy.path)
+            for (tag in CARRIED_EXIF_TAGS) from.getAttribute(tag)?.let { to.setAttribute(tag, it) }
+            to.saveAttributes()
+        } catch (e: IOException) {
+            Timber.w(e, "camera EXIF not carried to %s", copy.name)
+        }
     }
 
     /**
@@ -86,6 +104,15 @@ object EndPhotoStore {
             decoded.recycle()
         }
     }
+
+    private val CARRIED_EXIF_TAGS = listOf(
+        ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+        ExifInterface.TAG_FOCAL_LENGTH,
+        ExifInterface.TAG_MAKE,
+        ExifInterface.TAG_MODEL,
+        ExifInterface.TAG_DATETIME_ORIGINAL,
+        ExifInterface.TAG_OFFSET_TIME_ORIGINAL
+    )
 
     private val QUARTER_TURNS = setOf(
         ExifInterface.ORIENTATION_TRANSPOSE,

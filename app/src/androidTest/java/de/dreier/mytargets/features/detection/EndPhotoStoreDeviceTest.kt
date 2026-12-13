@@ -102,6 +102,35 @@ class EndPhotoStoreDeviceTest {
     }
 
     @Test
+    fun storeCarriesCameraExifButNoLocation() {
+        // The corpus derives the camera from the focal length (data donation
+        // design); a place must never leave the device with a donated photo.
+        val original = syntheticPhoto(ExifInterface.ORIENTATION_ROTATE_90)
+        ExifInterface(original.path).apply {
+            setAttribute(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, "24")
+            setAttribute(ExifInterface.TAG_FOCAL_LENGTH, "5400/1000")
+            setAttribute(ExifInterface.TAG_MAKE, "TestMake")
+            setAttribute(ExifInterface.TAG_MODEL, "TestModel")
+            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, "2026:12:11 16:19:13")
+            setLatLong(52.0, 9.0)
+            saveAttributes()
+        }
+
+        val stored = ExifInterface(File(dir, EndPhotoStore.store(original, dir)).path)
+
+        assertThat(stored.getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0)).isEqualTo(24)
+        assertThat(stored.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, 0.0)).isWithin(1e-6).of(5.4)
+        assertThat(stored.getAttribute(ExifInterface.TAG_MAKE)).isEqualTo("TestMake")
+        assertThat(stored.getAttribute(ExifInterface.TAG_MODEL)).isEqualTo("TestModel")
+        assertThat(stored.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)).isEqualTo("2026:12:11 16:19:13")
+        assertThat(stored.latLong).isNull()
+        assertThat(stored.getAttribute(ExifInterface.TAG_GPS_LATITUDE)).isNull()
+        // The pixels are upright already: no turn may be applied twice.
+        assertThat(stored.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED))
+            .isAnyOf(ExifInterface.ORIENTATION_UNDEFINED, ExifInterface.ORIENTATION_NORMAL)
+    }
+
+    @Test
     fun somethingThatIsNotAnImageLeavesNoFile() {
         val original = File(dir, "not-a-photo.jpg").apply { writeText("not a jpeg") }
 

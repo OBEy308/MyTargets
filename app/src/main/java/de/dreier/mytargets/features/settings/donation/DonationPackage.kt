@@ -16,6 +16,7 @@
 package de.dreier.mytargets.features.settings.donation
 
 import android.database.sqlite.SQLiteDatabase
+import androidx.exifinterface.media.ExifInterface
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -29,6 +30,20 @@ import java.util.zip.ZipOutputStream
  * signatures. The device data is never touched (data donation design).
  */
 object DonationPackage {
+
+    /**
+     * Only the app's own scan copies (re-encoded, see EndPhotoStore), and of
+     * those none that carries a location: photos attached by hand keep their
+     * camera EXIF, GPS included, and stay on the phone.
+     */
+    private fun donatable(file: File): Boolean {
+        if (!file.isFile || !file.name.startsWith("scan-")) return false
+        return try {
+            ExifInterface(file.path).latLong == null
+        } catch (e: IOException) {
+            false
+        }
+    }
 
     /** Returns the ZIP in [cacheDir]; the caller deletes it. Missing images are skipped. */
     @Throws(IOException::class)
@@ -44,7 +59,7 @@ object DonationPackage {
             ZipOutputStream(BufferedOutputStream(FileOutputStream(zip))).use { out ->
                 out.putNextEntry(ZipEntry("data.db"))
                 copy.inputStream().use { it.copyTo(out) }
-                for (file in imageFiles.filter { it.isFile }) {
+                for (file in imageFiles.filter(::donatable)) {
                     out.putNextEntry(ZipEntry(file.name))
                     file.inputStream().use { it.copyTo(out) }
                 }

@@ -16,6 +16,8 @@
 package de.dreier.mytargets.features.settings.donation
 
 import android.database.sqlite.SQLiteDatabase
+import android.graphics.Bitmap
+import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
@@ -109,5 +111,23 @@ class DonationPackageDeviceTest {
         val zip = build()
 
         assertThat(cache.listFiles()!!.map { it.name }).containsExactly(zip.name)
+    }
+
+    @Test
+    fun packageLeavesOutPhotosThatAreNoScanCopiesOrCarryALocation() {
+        val located = jpeg("scan-burst-2-1.jpg").also { ExifInterface(it.path).apply { setLatLong(52.0, 9.0); saveAttributes() } }
+        val attached = jpeg("IMG_20261213_120000.jpg")
+
+        val zip = DonationPackage.build(db, listOf(photo, located, attached), cache)
+
+        ZipFile(zip).use { z ->
+            assertThat(z.entries().toList().map { it.name }).containsExactly("data.db", "scan-burst-1-1.jpg")
+        }
+    }
+
+    private fun jpeg(name: String): File = File(dir, name).apply {
+        val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        bitmap.recycle()
     }
 }

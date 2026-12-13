@@ -17,6 +17,7 @@ package de.dreier.mytargets.detection.registration
 
 import com.google.common.truth.Truth.assertWithMessage
 import de.dreier.mytargets.detection.FaceLayout
+import de.dreier.mytargets.detection.arrows.CorpusEnds
 import de.dreier.mytargets.detection.corpus.CorpusEntry
 import de.dreier.mytargets.detection.corpus.CorpusLoader
 import de.dreier.mytargets.detection.geometry.Mat3
@@ -106,7 +107,7 @@ class RollAnchorCorpusRun {
                     unregistered += entry.imageName
                     continue
                 }
-                views += ViewRoll(entry.imageName, endKey(entry), outcome.roll, rollOf(entry, outcome.imageToTarget))
+                views += ViewRoll(entry.imageName, CorpusEnds.endKey(entry), outcome.roll, rollOf(entry, outcome.imageToTarget))
             } finally {
                 image.release()
             }
@@ -136,12 +137,6 @@ class RollAnchorCorpusRun {
         assertWithMessage("views with clicked tips").that(views.size).isEqualTo(PINS.views)
         assertWithMessage("anchored views").that(anchored).isAtLeast(PINS.anchored)
     }
-
-    /** The views of one end carry the same truth; its positions are the key. */
-    private fun endKey(entry: CorpusEntry): String =
-        entry.shots.joinToString(";") { shot ->
-            shot.position?.let { String.format(Locale.ROOT, "%.4f,%.4f", it.x, it.y) } ?: "-"
-        }
 
     /** Best rotation, in degrees, from the carried truth to the view's own reading of its tips. */
     private fun rollOf(entry: CorpusEntry, imageToTarget: Mat3): Double {
@@ -243,7 +238,56 @@ class RollAnchorCorpusRun {
          * 90 cancels the shear to first order, and taking the weaker of the
          * two peaks as the strength drops views where one edge family is not
          * visible at all.
+         *
+         * Set again on 2026-09-25 after the registration learned to accept a
+         * shot-out gold: four more views register, 94 views in 36 ends, 72
+         * anchored. The spreads are unchanged (5.1 degrees for the known end,
+         * 4.6 for every other).
+         *
+         * Set again on 2026-09-27 (corpus c8d8bbb): the nine views of 27.9.
+         * all carry clicked tips and all are anchored, 103 views in 39 ends,
+         * 81 anchored; the spreads stay at 5.1 and 4.6 degrees.
+         *
+         * Set again on 2026-09-30 (corpus 77b200d): the 28 views of 29.9. all
+         * carry clicked tips, 126 views in 49 ends, 104 anchored; the spreads
+         * stay at 5.1 and 4.6 degrees.
+         *
+         * Set again on 2026-10-08 (corpus 4aa486d): the 23 hall views of 6.
+         * and 7.10. all carry clicked tips and all are anchored, 149 views in
+         * 54 ends, 127 anchored; the spreads stay at 5.1 and 4.6 degrees. Four
+         * of them, 2026-10-06_halle_frontal_01 to _04, are anchored on the
+         * wrong face: the registration takes a clean neighbouring face at the
+         * frame edge.
+         *
+         * Set again on 2026-11-24 (corpus 1ee81fe, the hall series of November, 107 views,
+         * all with clicked tips): 238 views in 88 ends, 216 anchored; the
+         * spreads stay at 5.1 and 4.6 degrees. 18 of the new views are not
+         * registered: on 13 of 11.11. clean faces lie on the floor in frame
+         * and the registration reports FACE_MISMATCH instead of choosing.
+         *
+         * Set again on 2026-11-25 after the registration learned to choose the
+         * most central face (face-choice design): 16 more hall views register,
+         * each on the face of its clicked truth, 254 views in 96 ends, 232
+         * anchored; the spreads stay at 5.1 and 4.6 degrees. Still not
+         * registered among views with tips: the three 3-spot views of 29.9. and
+         * 2026-09-29_bedeckt_leicht-schraeg_09, which ask the user instead.
+         *
+         * Set again on 2026-11-26: a lone counted disc no longer wins over a
+         * left-out shot-out gold more central than it. The four views
+         * 2026-10-06_halle_frontal_01 to _04 had registered the face below the
+         * meant one (error 2.8 to 2.9 spot radii) and now ask the user: 250
+         * views in 95 ends, 228 anchored; the spreads stay at 5.1 and 4.6 degrees.
+         *
+         * Set again on 2026-11-30 (corpus 6065cd5, the hall series of 27.11.,
+         * 12 views with clicked tips): all register on the meant face and all
+         * are anchored, 262 views in 99 ends, 240 anchored; the spreads stay at
+         * 5.1 and 4.6 degrees.
+         *
+         * Set again on 2026-12-03 (corpus 67f56e3, the hall series of 1. and
+         * 2.12., 77 views with clicked tips, two to three per end): all register
+         * on the meant face, 339 views in 134 ends with at least two views, 317
+         * anchored; the spreads stay at 5.1 and 4.6 degrees.
          */
-        val PINS = RollPins(views = 90, anchored = 68)
+        val PINS = RollPins(views = 339, anchored = 317)
     }
 }

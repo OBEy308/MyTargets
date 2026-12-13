@@ -43,10 +43,21 @@ object RingTransitions {
     )
 }
 
+/**
+ * [faceHint]: the face the user tapped, relative to the photograph after its
+ * EXIF turn (x / width, y / height); null when nobody chose.
+ */
 class RegistrationRequest(
     val layout: FaceLayout,
-    val transitions: List<RingTransition>
+    val transitions: List<RingTransition>,
+    val faceHint: Vec2? = null
 )
+
+/**
+ * A yellow disc offered to choose from: [centre] relative to the photograph
+ * like [RegistrationRequest.faceHint], [radius] relative to its width.
+ */
+data class FaceCandidate(val centre: Vec2, val radius: Double)
 
 /** A ring in the final fit. [conic] is in pixels of the original, like everything a registrar returns. */
 class RingFit(
@@ -90,13 +101,19 @@ sealed interface RegistrationOutcome {
         val imageToTarget: Mat3,
         val imagedCentre: Vec2,
         val rings: List<RingFit>,
-        val roll: Roll = Roll.NOT_MEASURED
+        val roll: Roll = Roll.NOT_MEASURED,
+        /** How many counted discs the face was chosen from; 1 when there was no choice. */
+        val chosenAmong: Int = 1
     ) : RegistrationOutcome
 
-    /** [detail] is for reports and debug images, never for the user. */
+    /**
+     * [detail] is for reports and debug images, never for the user.
+     * [candidates] are the discs to choose from when the choice is open.
+     */
     class Failed(
         val failure: DetectionFailure,
-        val detail: String
+        val detail: String,
+        val candidates: List<FaceCandidate> = emptyList()
     ) : RegistrationOutcome
 }
 

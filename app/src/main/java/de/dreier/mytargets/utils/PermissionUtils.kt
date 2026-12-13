@@ -4,9 +4,13 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+
+/** How much of the gallery the app may read (burst-scan design, decision 8). */
+enum class PhotoAccess { FULL, PARTIAL, NONE }
 
 /**
  * Simple permission utility to replace PermissionsDispatcher
@@ -17,6 +21,29 @@ object PermissionUtils {
     const val REQUEST_CAMERA = 1001
     const val REQUEST_STORAGE = 1002
     const val REQUEST_WRITE_STORAGE = 1003
+    const val REQUEST_PHOTOS = 1004
+
+    /** Partial access (Android 14+, "selected photos") hides photographs taken later, so it does not do for a scan. */
+    fun photoAccess(context: Context): PhotoAccess = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> when {
+            hasPermission(context, Manifest.permission.READ_MEDIA_IMAGES) -> PhotoAccess.FULL
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                hasPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) -> PhotoAccess.PARTIAL
+            else -> PhotoAccess.NONE
+        }
+        hasPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) -> PhotoAccess.FULL
+        else -> PhotoAccess.NONE
+    }
+
+    fun requestPhotos(activity: Activity) {
+        val permissions = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+                arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+            else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        ActivityCompat.requestPermissions(activity, permissions, REQUEST_PHOTOS)
+    }
     
     fun hasPermission(context: Context, permission: String): Boolean {
         return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED

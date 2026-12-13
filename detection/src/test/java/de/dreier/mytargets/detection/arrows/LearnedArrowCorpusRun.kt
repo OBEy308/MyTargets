@@ -78,6 +78,7 @@ class LearnedArrowCorpusRun {
         val truths = ArrayList<TruthDiagnosis>()
         val photos = ArrayList<PhotoDiagnosis>()
         val outcomes = ArrayList<EntryOutcome>()
+        val homographies = LinkedHashMap<String, List<Double>>()
 
         val outOfScope = ArrowCorpusRuns.forEachInScope(dirs, "learned-arrows") { photo ->
             val entry = photo.entry
@@ -90,6 +91,7 @@ class LearnedArrowCorpusRun {
             photos += measured.photo
             outcomes += measured.outcome
             if (analysis is LearnedAnalysis.Analysed) {
+                homographies[entry.imageName] = CorpusPhotos.values(analysis.registration.imageToTarget)
                 val reference = entry.registration?.imageToTarget
                 if (reference != null) {
                     CorpusPhotos.writeRectified(
@@ -121,6 +123,14 @@ class LearnedArrowCorpusRun {
                 ArrowReport.pinsSection(ArrowBounds.pinsFor(measurement, worstBudget))
         )
         println("Learned arrow report: ${report.absolutePath}")
+        // The app's own imageToTarget per registered photograph, for the corpus
+        // tools (learn/fuse.py --homographies: several views of an end laid on
+        // top of each other the way the app would rectify them).
+        File(dirs.reportDir, "learned-homographies.json").writeText(
+            homographies.entries.joinToString(",\n", "{\n", "\n}\n") { (name, h) ->
+                "  \"$name\": [${h.joinToString(", ")}]"
+            }
+        )
 
         // Checked after writing, so a failing run still leaves its report.
         val broken = ArrowBounds.violations(measurement, PINS)
@@ -310,7 +320,55 @@ class LearnedArrowCorpusRun {
          * `truthInView(..., rollDegrees)` turns that truth by the roll between
          * the sidecar reference and this run, those views come to 57 matched
          * and 1 false positive (before the anchor 52 and 2).
+         *
+         * Re-pinned 2026-09-25 after the registration learned to accept a
+         * shot-out gold (YellowDiscs: holes, shafts and straw no longer count
+         * against the disc when no clean one is found). The corpus and the
+         * model are unchanged. Four more views register (14.9.
+         * stark-schraeg_03, 15.9. leicht-schraeg_20 and _21, 17.9.
+         * leicht-schraeg_07), no view is lost: 304 matched (before 290) at 12
+         * false positives, ring values 181 of 183.
+         *
+         * Set again on 2026-09-27 (corpus c8d8bbb) with the series of 27.9.,
+         * which the model has NOT seen either: its three oblique views (16 to
+         * 23 degrees, 18 hits) give 10 of 18 matched (55.6 %) at one false
+         * positive; with its six frontal views 32 of 54 (59.3 %) at two. The
+         * group comes to 314 matched at 13 false positives, ring values 189
+         * of 191. Upper bound for 70 photographs, measurement for eleven.
+         *
+         * Set again on 2026-09-30 (corpus 77b200d) with the series of 29.9.,
+         * which the model has not seen: 30, 25 and 20 m, evening into the dark,
+         * one end with flash. Its ten oblique views give 23 of 58 matched
+         * (39.7 %) at one false positive, 23 of 42 on the seven views the
+         * registration takes; with its 18 frontal views 67 of 164 (40.9 %) at
+         * 14, the two flash views 6 of 12 at 6. The group comes to 337 matched
+         * at 14 false positives, ring values 202 of 204. Upper bound for 70
+         * photographs, measurement for 21.
+         *
+         * Set again on 2026-11-24 (corpus 1ee81fe) with the hall series of November, which the
+         * model has not seen: its one oblique view (22.11., 15.7 degrees, six
+         * hits) is not registered (FACE_NOT_FOUND), so the group stays at 337
+         * matched and 14 false positives. On its 89 registered frontal views
+         * the finder takes 136 of 372 hits at 219 false positives; see the
+         * design document's addendum of 2026-11-24.
+         *
+         * Set again on 2026-11-26 for the model r6-all-2026-11 (training
+         * runs/all-2026-11-26, threshold 0.08), trained on every photograph
+         * here including the hall series, so the whole group is an upper bound
+         * now; its quality on new photographs is r6's cross-validation (hall
+         * 81.5 % at 0.65 FP/view, oblique outdoor 81.7 % at 0.43). The group
+         * goes from 337 to 382 matched at 14 false positives either way, ring
+         * values 232 of 236; the median error bound rises from 0.0064 to
+         * 0.0084. Frontal: 661 of 955 at 50 false positives, the hall 69.4 %.
+         *
+         * Set again on 2026-12-03 (corpus 67f56e3, the hall series of 1. and
+         * 2.12., which r6 never saw): two of its 77 views are leicht-schraeg
+         * (17 and 19 degrees), so the group grows to 94 photographs and 536
+         * hits, 389 matched at 15 false positives, ring values 239 of 243.
+         * Frontal: 995 of 1380 at 71 false positives. The new series on their
+         * own, with the app's registration: 1.12. 82 of 100 at 4, 2.12. 204 of
+         * 264 at 12.
          */
-        val PINS = ArrowPins(photographs = 78, listed = 445, matched = 290, falsePositives = 12, correctScores = 177, comparableScores = 179, medianErrorBound = 0.006400, p95ErrorBound = 0.016998)
+        val PINS = ArrowPins(photographs = 94, listed = 536, matched = 389, falsePositives = 15, correctScores = 239, comparableScores = 243, medianErrorBound = 0.008383, p95ErrorBound = 0.017828)
     }
 }

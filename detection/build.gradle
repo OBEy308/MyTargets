@@ -94,7 +94,7 @@ tasks.withType(Test).configureEach { task ->
         // Without a local property the model the app ships is the one tested
         // (app integration 8a); a DETECTION_MODEL_DIR still wins, e.g. a new
         // export before it replaces the asset.
-        def modelDir = rootProject.findProperty('DETECTION_MODEL_DIR') ?: 'app/src/main/assets/arrows/r4-all-2026-09'
+        def modelDir = rootProject.findProperty('DETECTION_MODEL_DIR') ?: 'app/src/main/assets/arrows/r6-all-2026-11'
         task.systemProperty 'detection.model.dir',
             rootProject.file(modelDir).absolutePath
         task.systemProperty 'detection.report.dir',

@@ -44,6 +44,10 @@ android {
         versionCode 350
             versionName "3.5.0"
         vectorDrawables.useSupportLibrary true
+        // Data donation (docs/design/2026-12-13-data-donation-design.md): empty,
+        // which hides the entry; only the debug (beta) build carries the link.
+        buildConfigField "String", "DONATION_URL", '""'
+        buildConfigField "String", "DONATION_PASSWORD", '""'
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments = ["room.schemaLocation": "$projectDir/schemas".toString()]
@@ -90,6 +94,9 @@ android {
         debug {
             applicationIdSuffix '.debug'
             signingConfig signingConfigs.debug
+            // The beta's data donation link, from gradle-local.properties (empty without it).
+            buildConfigField "String", "DONATION_URL", javaString(project.findProperty("DONATION_URL"))
+            buildConfigField "String", "DONATION_PASSWORD", javaString(project.findProperty("DONATION_PASSWORD"))
             enableUnitTestCoverage true
             enableAndroidTestCoverage true
             // x86_64 keeps the detection running in the emulator (arrow design, APK-Größe).
@@ -243,6 +250,7 @@ dependencies {
     implementation libs.opencv.android
 
     testImplementation libs.junit4
+    testImplementation libs.okhttp.mockwebserver
     testImplementation libs.kotlin.test
     testImplementation libs.kotlin.test.junit
 
@@ -290,3 +298,9 @@ configurations.configureEach {
 //} else {
 //    println 'GMS secret is missing!'
 //}
+
+/** A Java string literal for buildConfigField; null becomes "". */
+static String javaString(Object value) {
+    def text = value == null ? "" : value.toString()
+    return '"' + text.replace('\\', '\\\\').replace('"', '\\"') + '"'
+}

@@ -349,8 +349,29 @@ class ArrowCorpusRun {
          * not of the measurement; the learned finder shipped since PR #12
          * does not show it. See the addendum of
          * docs/design/2026-09-23-registration-roll-anchor-design.md.
+         *
+         * Re-pinned 2026-09-25 after the registration learned to accept a
+         * shot-out gold: four more views register (125 to 129 of the 131
+         * photographs in this run's scope), the finder did not change. 108
+         * matched and 73 false positives (before 97 and 69), ring values 61
+         * of 64 (before 58 of 60).
+         *
+         * Set again on 2026-09-27 (corpus c8d8bbb): the four ends of 27.9.
+         * add three oblique views of 16 to 23 degrees with 18 hits; the group
+         * comes to 111 matched and 79 false positives, ring values 63 of 66.
+         *
+         * Set again on 2026-09-30 (corpus 77b200d): the 13 ends of 29.9. add
+         * ten leicht-schraeg views of 15 to 26 degrees with 58 hits, three of
+         * which the registration does not take (a shot-out gold, a 3-spot face
+         * beside the 40 cm face); the group comes to 123 matched and 83 false
+         * positives, ring values 70 of 73.
+         *
+         * Set again on 2026-11-24 (corpus 1ee81fe, the hall series of November): one view of
+         * 22.11. at 15.7 degrees joins the group with six hits; the
+         * registration does not find its face (FACE_NOT_FOUND), so nothing
+         * else moves: 123 matched, 83 false positives, ring values 70 of 73.
          */
-        val PINS = ArrowPins(photographs = 78, listed = 445, matched = 97, falsePositives = 69, correctScores = 58, comparableScores = 60, medianErrorBound = 0.010976, p95ErrorBound = 0.059124)
+        val PINS = ArrowPins(photographs = 92, listed = 527, matched = 123, falsePositives = 83, correctScores = 70, comparableScores = 73, medianErrorBound = 0.012026, p95ErrorBound = 0.058177)
 
         /** How close a candidate's line passes a hit for the candidate to count as a piece of its shaft. */
         const val SHAFT_LINE_DISTANCE = 0.02

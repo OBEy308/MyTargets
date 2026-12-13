@@ -330,3 +330,224 @@ Fotos und 445 Treffern. Das Vorwort des gelernten Berichts nennt weiter alle
 Fotos Trainingsfotos; für diese 23 stimmt das nicht mehr, bis ein neues Modell
 sie einschließt.
 
+
+## Nachtrag 2026-09-27: der Scan auf dem Platz
+
+Die Serie vom 27.9.2026 (9 Fotos, vier Passen auf 25 m, sonnig, die Scheibe im
+Schatten des Vordachs, Korpus-Commit c8d8bbb) ist die zweite, die das Modell
+nicht gesehen hat, und die erste, zu der es einen Scan in der App gibt: jede
+Passe wurde zusätzlich mit der App fotografiert, deren Ergebnis unkorrigiert
+unter `annotation.app` (`kind: "scan"`) steht.
+
+| Gruppe | Ansichten | gefunden | Rate | Fehlfunde je Ansicht |
+|---|---|---|---|---|
+| schräg, ungesehen (16 bis 23 Grad) | 3 | 10 / 18 | 55,6 % | 0,33 |
+| frontal, ungesehen (4 bis 12 Grad) | 6 | 22 / 36 | 61,1 % | 0,17 |
+| Scan in der App, eigene Fotos | 4 | 12 / 24 | 50,0 % | 0,25 |
+
+Der Korpuslauf und der Scan sehen verschiedene Fotos derselben Passen; die
+Wahrheit der Passe gilt für beide. Der Scan liegt damit im Band des
+Korpuslaufs. Seine verpassten Pfeile verteilen sich über alle Ringe vom X bis
+zur 5. Sein einziger Fehlfund liegt 0,1 Radien neben dem X-Pfeil der Passe
+`g02`, dessen Spitze im ausgerissenen Gold steckt; vermutlich derselbe Pfeil,
+falsch verortet. Zusammen mit dem 17.9. stehen die ungesehenen schrägen
+Ansichten bei 33 von 62 (53,2 %), der klassische Finder auf den drei neuen bei
+3 von 18. Die Pins stehen jetzt auf 81 Fotos und 463 Treffern.
+
+Für die App heißt das: rund die Hälfte der Pfeile kommt aus dem Scan, der Rest
+muss von Hand dazu. Das spricht dafür, die Foto-Korrekturebene (8c) früh
+anzugehen: über sie wird eine gescannte Passe vollständig.
+
+## Nachtrag 2026-09-30: 30 m, Dämmerung und Blitz
+
+Die Serie vom 29.9.2026 (28 Fotos, 13 Passen, Korpus-Commit 77b200d) ist die
+dritte, die das Modell nicht gesehen hat, und die erste auf 30 m: 8 Passen auf
+30 m auf einer 80-cm-Auflage mit intaktem Gold, 2 auf 25 m auf einer Auflage mit
+bis ins Stroh ausgeschossenem Gold, 2 auf 20 m auf der 40-cm-Hallenauflage in
+der Dämmerung und eine Passe mit Blitz. Zwei Pfeile der ersten 20-m-Passe sind
+Fehlschüsse und stehen nicht unter `shots`; es bleiben 164 Treffer in 28
+Ansichten.
+
+| Gruppe | Ansichten | gefunden | Rate | Fehlfunde je Ansicht |
+|---|---|---|---|---|
+| 30 m, schräg (15 bis 26 Grad) | 7 | 23 / 42 | 54,8 % | 0,14 |
+| 30 m, frontal | 10 | 26 / 60 | 43,3 % | 0,30 |
+| 25 m, ausgeschossenes Gold | 4 | 9 / 24 | 37,5 % | 0,50 |
+| 20 m, 40 cm, Dämmerung | 5 | 3 / 26 | 11,5 % | 0,40 |
+| Blitz, 20 m, 40 cm | 2 | 6 / 12 | 50,0 % | 3,00 |
+| Scan in der App, eigene Fotos | 11 | 28 / 64 | 43,8 % | 0,27 |
+
+Auf 30 m hält das Modell das Band der beiden früheren Serien. Einbrüche haben
+vor allem einen Grund vor dem Modell: die Registrierung der App nimmt drei der
+zehn schrägen Ansichten nicht an. Die schräge 25-m-Ansicht findet keine gelbe
+Scheibe, weil das Gold fast ganz Stroh ist (`register.py` braucht dort die
+neue Handvorgabe `--disc`); zwei schräge und zwei frontale 20-m-Ansichten
+enden in FACE_MISMATCH, weil die senkrechte Dreifachauflage neben der
+40-cm-Auflage zwei bis vier gelbe Scheiben ins Bild bringt. Das dürfte auch
+erklären, warum der Scan in der App in der zweiten 20-m-Passe nichts fand. Der
+Blitz erzeugt Fehlfunde (sechs in zwei Ansichten), findet aber die Hälfte.
+
+Zusammen mit dem 17.9. und 27.9. stehen die ungesehenen schrägen Ansichten bei
+56 von 120 (46,7 %), der klassische Finder auf den zehn neuen bei 12 von 58.
+Die Pins stehen jetzt auf 91 Fotos und 521 Treffern, davon 21 Fotos gemessen,
+70 obere Schranke.
+
+Für die App heißt das: eine zweite Auflage im Bild darf den Scan nicht
+abbrechen lassen. Die Registrierung sollte die Scheibe wählen, die der Runde
+entspricht (Größe, Lage in der Bildmitte), statt bei mehreren gelben Scheiben
+aufzugeben; und ein ausgeschossenes Gold braucht einen Weg über die äußeren
+Ringe, wenn die Mitte keinen Halt mehr gibt.
+
+## Nachtrag 2026-10-08: Halle, zerschossene Auflagen
+
+Die Serie vom 6. und 7.10.2026 (23 Fotos, 18 Passen, Korpus-Commit 4aa486d) ist
+die erste aus der Halle: 18 m, Kunstlicht, je drei Pfeile auf 40-cm-Auflagen,
+die stark zerschossen sind. Alle 23 Ansichten sind frontal (1 bis 12 Grad), die
+Serie ändert die schräge Gruppe und damit die Pins des Finders nicht. Das Modell
+hat sie nicht gesehen.
+
+| Gruppe | Ansichten | gefunden | Rate | Fehlfunde je Ansicht |
+|---|---|---|---|---|
+| 6.10., Nachbarauflage im Bild | 4 | 0 / 12 | 0 % | 0 |
+| 6.10., Gold in Fetzen | 11 | 12 / 33 | 36,4 % | 1,91 |
+| 7.10., stark beschossen | 8 | 6 / 24 | 25,0 % | 2,13 |
+| Scan in der App, eigene Fotos | 17 | 11 / 51 | 21,6 % | 1,76 |
+| klassischer Finder, alle | 23 | 7 / 69 | 10,1 % | 1,13 |
+
+Zwei Dinge sind neu. Erstens die Fehlfunde: auf den 19 Ansichten mit der
+richtigen Auflage stehen 38 Fehlfunde gegen 18 Treffer, rund zwei je Ansicht,
+wo die frontalen Ansichten bisher bei 0,3 bis 0,7 lagen. Im Scan der App
+sitzen die Fehlfunde, über die entzerrten Fotos gelegt, auf alten
+Einschusslöchern, und dieselben Löcher kehren über mehrere Passen an derselben
+Stelle wieder; für den Korpuslauf ist das nicht einzeln nachgesehen, das Bild
+der Zahlen ist dasselbe. Die Trainingsfotos zeigen überwiegend 80-cm-Auflagen
+im Freien; eine so zerschossene 40-cm-Auflage mit nur drei Pfeilen kommt darin
+nicht vor.
+
+Zweitens die Registrierung: in den ersten vier Ansichten des 6.10. ragt unten
+rechts eine saubere, um 45 Grad gedreht hängende Nachbarauflage ins Bild. Die
+Registrierung der App meldet `registered`, nimmt aber deren Gold (Fehler 2,8
+bis 2,9 Radien gegen die Wahrheit), und der Finder sucht auf der falschen
+Scheibe. Zu den drei Passen dieser Fotos hat der Scan in der App keinen Treffer
+gespeichert. `register.py` fällt in drei der vier Fotos auf dieselbe Auflage
+herein und braucht `--disc`. Anders als bei FACE_MISMATCH am 29.9. gibt es hier
+keine Fehlermeldung, der Fehler ist still.
+
+Für das Nachtraining heißt das: zerschossene Auflagen mit wenigen Pfeilen
+gehören in die Trainingsmenge, dazu als Gegenprobe ein Foto derselben Auflage
+ohne Pfeile. Für die App: die Wahl der Auflage bei mehreren gelben Scheiben
+(Nachtrag vom 30.9.) muss auch den Fall abdecken, dass die fremde Scheibe die
+sauberere ist; Lage zur Bildmitte und Vollständigkeit der Ringe unterscheiden
+die beiden hier eindeutig.
+
+## Nachtrag 2026-11-24: Halle im November, ohne App-Daten
+
+Die Serie vom November 2026 (107 Fotos an vier Tagen, 59 Passen, Korpus-Commit 1ee81fe, 3 bis 6 Pfeile
+je Passe) stammt aus derselben Halle wie die vom Oktober: 18 m, Kunstlicht,
+40-cm-Auflagen. In der App wurde an diesen Tagen nichts erfasst, es gibt also
+keinen Scan-Vergleich, nur den Korpuslauf. Bis auf eine Ansicht (22.11.,
+15,7 Grad) sind alle frontal, die schräge Gruppe wächst um diese eine Ansicht,
+deren Auflage die Registrierung nicht findet (`FACE_NOT_FOUND`); die Pins des
+Finders bleiben in der Sache gleich. Das Modell hat die Serie nicht gesehen.
+
+| Gruppe | registrierte Ansichten | gefunden | Rate | Fehlfunde je Ansicht |
+|---|---|---|---|---|
+| 8.11., zerschossene Auflage | 10 | 6 / 32 | 19 % | 2,6 |
+| 8.11., frische Auflage ab 16:34 | 7 | 11 / 21 | 52 % | 0,9 |
+| 11.11., mäßig beschossen | 11 | 17 / 53 | 32 % | 2,5 |
+| 15.11., stark beschossen | 40 | 62 / 180 | 34 % | 2,9 |
+| 22.11., Gold in Fetzen | 21 | 40 / 86 | 47 % | 2,2 |
+| alle | 89 | 136 / 372 | 36,6 % | 2,5 |
+| klassischer Finder, alle | 89 | 32 / 372 | 8,6 % | 1,8 |
+
+Das Bild vom Oktober bestätigt sich mit mehr Pfeilen: auf zerschossenen
+40-cm-Auflagen stehen rund zweieinhalb Fehlfunde je Ansicht. Neu ist das
+Gegenstück: auf der frischen Auflage des 8.11. findet derselbe Finder die
+Hälfte der Pfeile bei unter einem Fehlfund je Ansicht. Für das Nachtraining
+sind die zerschossenen Hallenauflagen damit der dringendste Fall.
+
+Die Registrierung (unverändert seit Oktober) nimmt diesmal keine falsche
+Auflage: 18 der 107 Ansichten registriert sie nicht, und zwar dort, wo eine
+zweite Auflage ganz im Bild liegt; im Oktober war die Nachbarauflage am
+Bildrand angeschnitten und wurde still genommen. Auf 13 Fotos des 11.11. liegen saubere Auflagen unten im Bild am Boden,
+dazu 8.11. `frontal_20` (zerschossene Nachbarauflage am Rand) und zwei des
+15.11.; die App meldet dort `FACE_MISMATCH` (zwei oder drei gelbe Scheiben).
+15.11. `frontal_40` (Gold zerschossen) und die schräge Ansicht des 22.11.
+enden in `FACE_NOT_FOUND`.
+Alle 89 registrierten Ansichten liegen bei höchstens 0,0065 Radien
+Registrierungsfehler. Für den Nutzer heißt das: kein falsches Ergebnis, aber
+auch keines. Die Wahl der Scheibe (Größe, Lage zur Bildmitte, Vollständigkeit
+der Ringe) bleibt die offene Aufgabe aus dem Oktober-Nachtrag.
+
+## Nachtrag 2026-11-30: erster Hallentest von r6 mit App-Scan
+
+Am 27.11.2026 wurde in derselben Halle jede Passe mit der App gescannt, mit dem
+Modell r6-all-2026-11 (Branch `model/r6-all-2026-11`), und nichts korrigiert;
+dazu je Passe ein oder zwei Kamerafotos (12 Fotos, 8 Passen, Korpus-Commit
+6065cd5, alle frontal, 3 bis 8 Grad). Das Modell hat die Serie nicht gesehen
+(trainiert auf dem Korpus 9e8e325). Die stark beschossene Auflage mit
+zerschossenem Gold ist der Fall, der im November-Nachtrag als dringendster
+stand.
+
+| Messung | gefunden | Rate | Fehlfunde |
+|---|---|---|---|
+| Scan in der App, je Passe | 35 / 47 | 74 % | 1 (ein Pfeil doppelt) |
+| davon Passen mit 6 Pfeilen in der Runde | 32 / 42 | 76 % | 1 |
+| Korpuslauf, je Kamerafoto | 55 / 70 | 79 % | 6 auf 12 Ansichten (0,5 je Ansicht) |
+
+Zum Vergleich der Hallen-Scan vom Oktober mit r4: 11 von 51, 30 Treffer auf
+alten Löchern; im November-Korpuslauf r4 36,6 % bei 2,5 Fehlfunden je Ansicht.
+Die erste Passe lag in einer Runde mit 3 Pfeilen je Passe und konnte nur drei
+ihrer fünf Pfeile tragen. Übersehen werden vor allem Spitzen dicht beieinander
+im zerschossenen Gold (X, 9, 9, 10) und Pfeile weit außen (Ringe 2 bis 6, 8).
+Alle 12 Ansichten registrieren die gemeinte Auflage, obwohl links eine
+Nachbarauflage angeschnitten ist; die Pins ändern sich nur in den Zählungen
+(RealCorpusTest 323/316/7, FootPoint 307, Roll 262 Ansichten/240 verankert,
+Spreizungen unverändert), die schräge Gruppe bleibt, wie sie war.
+
+## Nachtrag 2026-12-03: Hallenserien vom 1. und 2.12., mehrere Fotos je Passe
+
+Am 1. und 2.12.2026 wurde wieder jede Passe in der App mit r6 gescannt und
+nicht korrigiert, diesmal **jede Passe aus zwei bis drei Positionen**
+fotografiert (77 Fotos, 36 Passen, Korpus-Commit 67f56e3, 0,9 bis 18,7 Grad,
+zwei Ansichten leicht schräg). r6 hat beide Tage nicht gesehen.
+
+| Messung | gefunden | Fehlfunde |
+|---|---|---|
+| Scan in der App, 1.12. | 34 / 47 | 5, meist auf Schäften |
+| Scan in der App, 2.12. | 100 / 120 | 2 |
+| Korpuslauf je Kamerafoto, 1.12. | 82 / 100 | 4 auf 17 Ansichten |
+| Korpuslauf je Kamerafoto, 2.12. | 204 / 264 | 12 auf 60 Ansichten |
+
+Alle 77 Ansichten registrieren die gemeinte Auflage; die Pins ändern sich nur
+in den Zählungen (RealCorpusTest 401/393/8, FootPoint 384, Roll 339
+Ansichten/317 verankert bei unveränderten Spreizungen 5,1 und 4,6 Grad); die
+schräge Gruppe wächst um die zwei leicht schrägen Ansichten auf 94 Fotos.
+
+**Mehrere Fotos je Passe.** Weil jede Ansicht in denselben Auflagenrahmen
+entzerrt wird, lassen sich die Heatmaps des Modells über die Ansichten einer
+Passe mitteln, bevor die Spitzen gesucht werden: eine Spitze liegt aus jeder
+Kameraposition an derselben Stelle, ein Schaft oder eine Befiederung wandert
+mit. Gemessen mit `learn/fuse.py` im Korpus auf den drei Serien, die r6 nicht
+kennt (27.11., 1.12., 2.12.: 44 Passen, 89 Ansichten, 39 Passen mit zwei oder
+mehr, 214 Pfeile), je Passe gegen die Wahrheit der Passe. Die Ansichten sind
+dabei **mit der Registrierung der App** entzerrt (`learned-homographies.json`,
+das `LearnedArrowCorpusRun` jetzt mitschreibt), Rollanker eingeschlossen:
+
+| Verfahren | Schwelle | gefunden | Fehlfunde je Passe |
+|---|---|---|---|
+| eine Ansicht (heute) | 0,08 | 77,3 % | 0,94 |
+| eine Ansicht | 0,12 | 71,2 % | 0,53 |
+| Heatmaps gemittelt | 0,08 | **82,7 %** | **0,55** |
+| Heatmaps gemittelt | 0,12 | 76,2 % | 0,25 |
+| Vereinigung der Funde | 0,08 | 80,4 % | 0,89 |
+| nur Funde aus zwei Ansichten | 0,08 | 71,5 % | 0,45 |
+
+Bei gleich vielen Fehlfunden findet das Mittel rund elf Punkte mehr als eine
+Ansicht, bei gleicher Trefferquote mit einem Viertel der Fehlfunde. Mit den
+Homographien aus den Sidecars statt denen der App sind es 81,8 % bei 0,45
+Fehlfunden; die Registrierung der App kostet also fast nichts. Die Zahlen hier
+zählen Fehlfunde anders als der Korpuslauf (jeder Peak über der Schwelle bis
+zur Pfeilzahl, auch außerhalb der Auflage); verglichen wird nur innerhalb
+derselben Tabelle. Offen für die App: der Ablauf mit einem zweiten Foto, die
+doppelte Rechenzeit, und was geschieht, wenn eine Aufnahme nicht registriert.

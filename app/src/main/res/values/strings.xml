@@ -403,4 +403,65 @@
     <string name="cancel">Cancel</string>
     <string name="webview_unavailable">Unable to load. Please update WebView from the Play Store.</string>
     <string name="no_camera_app">No camera app is available on this device</string>
+
+    <!-- Scan an end from a photo (app integration 8b) -->
+    <string name="scan_end">Scan end</string>
+    <plurals name="scan_replace_question">
+        <item quantity="one">The end already has %d shot. Replace it with the scan?</item>
+        <item quantity="other">The end already has %d shots. Replace them with the scan?</item>
+    </plurals>
+    <string name="scan_replace">Replace</string>
+    <string name="scan_progress">Detecting arrows…</string>
+    <string name="scan_progress_views">Evaluating %d photos…</string>
+    <string name="scan_photo_taken">Photo %d taken</string>
+    <string name="scan_evaluate">Evaluate</string>
+    <string name="scan_another_photo">Another photo</string>
+    <string name="scan_discard">Discard</string>
+    <plurals name="scan_discarded">
+        <item quantity="one">%d photo attached to the end, not evaluated</item>
+        <item quantity="other">%d photos attached to the end, not evaluated</item>
+    </plurals>
+    <plurals name="scan_complete">
+        <item quantity="one">%d arrow detected</item>
+        <item quantity="other">%d arrows detected</item>
+    </plurals>
+    <plurals name="scan_complete_views">
+        <item quantity="one">%1$d arrow detected in %2$d photos</item>
+        <item quantity="other">%1$d arrows detected in %2$d photos</item>
+    </plurals>
+    <plurals name="scan_complete_views_partial">
+        <item quantity="one">%1$d arrow detected in %2$d of %3$d photos</item>
+        <item quantity="other">%1$d arrows detected in %2$d of %3$d photos</item>
+    </plurals>
+    <string name="scan_views_suffix">(from %d photos)</string>
+    <string name="scan_views_suffix_partial">(from %1$d of %2$d photos)</string>
+    <string name="scan_fewer">%1$d of %2$d arrows detected, please set the rest</string>
+    <string name="scan_ambiguous">%d detected for sure, more are unclear</string>
+    <string name="scan_spot_overflow">%d detected for sure, too many on one spot</string>
+    <string name="scan_no_arrows">No arrows detected</string>
+    <string name="scan_face_not_found">Target face not found</string>
+    <string name="scan_face_mismatch">The photo does not match the target face %s</string>
+    <string name="scan_choose_face">Several target faces in the photo – tap the one you mean.</string>
+    <string name="scan_photo_unreadable">The photo could not be read</string>
+    <string name="scan_failed">Detection failed</string>
+    <plurals name="scan_other_end">
+        <item quantity="one">Photo attached to end %1$d, not entered</item>
+        <item quantity="other">%2$d photos attached to end %1$d, not entered</item>
+    </plurals>
+    <string name="scan_other_end_not_attached">Not entered: the photo belongs to end %d</string>
+    <string name="scan_end_gone">The end no longer exists, nothing entered</string>
+    <string name="scan_retake">Retake</string>
+    <string name="scan_photos_rationale">To find the photos you are about to take, the app needs to read your photos. Please choose “Allow all”.</string>
+    <string name="scan_no_new_photo">No new photo found</string>
+    <string name="scan_partial_photo_access">For the quick scan, allow access to all photos in the settings</string>
+    <string name="scan_last_photos">Evaluating the last %1$d of %2$d photos</string>
+    <string name="donation_title">Donate data</string>
+    <string name="donation_summary">Send photos and trainings to the beta developer</string>
+    <string name="donation_confirm">All trainings, bows and arrows of this app and the photos of the arrow detection will be sent, without places and without signatures. They go to the beta developer and help to improve the arrow detection.</string>
+    <string name="donation_send">Send</string>
+    <string name="donation_progress">Sending …</string>
+    <string name="donation_done">Thank you! Your data has arrived.</string>
+    <string name="donation_failed">Sending did not work. Please check the internet connection and try again.</string>
+    <string name="donation_link_closed">Data donation is closed at the moment.</string>
+    <string name="donation_retry">Try again</string>
 </resources>

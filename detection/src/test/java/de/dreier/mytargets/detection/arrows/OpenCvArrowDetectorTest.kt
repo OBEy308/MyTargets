@@ -25,6 +25,8 @@ import de.dreier.mytargets.detection.geometry.Vec2
 import de.dreier.mytargets.detection.registration.OpenCvRule
 import de.dreier.mytargets.detection.registration.RingTransitions
 import de.dreier.mytargets.detection.registration.SyntheticFace
+import de.dreier.mytargets.detection.registration.FaceCandidate
+import de.dreier.mytargets.detection.registration.RegistrationOutcome
 import org.junit.Rule
 import org.junit.Test
 import kotlin.math.hypot
@@ -164,5 +166,36 @@ class OpenCvArrowDetectorTest {
 
         assertThat(result.failure).isEqualTo(DetectionFailure.FACE_NOT_FOUND)
         assertThat(result.shots).isEmpty()
+    }
+
+    private val twoCandidates = listOf(
+        FaceCandidate(Vec2(0.3, 0.5), 0.05), FaceCandidate(Vec2(0.7, 0.5), 0.05)
+    )
+
+    @Test
+    fun aMismatchCarriesItsCandidates() {
+        val detector = OpenCvArrowDetector(StubRegistrar(RegistrationOutcome.Failed(DetectionFailure.FACE_MISMATCH, "t", twoCandidates)))
+        val photo = SyntheticFace.blank(400, 300)
+        val result = try {
+            detector.detect(photo, request(at30, 3))
+        } finally {
+            photo.release()
+        }
+
+        assertThat(result.failure).isEqualTo(DetectionFailure.FACE_MISMATCH)
+        assertThat(result.faceCandidates).containsExactlyElementsIn(twoCandidates).inOrder()
+    }
+
+    @Test
+    fun theHintReachesTheRegistrar() {
+        val recording = RecordingRegistrar()
+        val photo = SyntheticFace.blank(400, 300)
+        try {
+            OpenCvArrowDetector(recording).detect(photo, request(at30, 3).copy(faceHint = Vec2(0.3, 0.5)))
+        } finally {
+            photo.release()
+        }
+
+        assertThat(recording.request!!.faceHint).isEqualTo(Vec2(0.3, 0.5))
     }
 }

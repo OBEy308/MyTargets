@@ -585,3 +585,51 @@ schräge Gruppe wächst um die eine leicht schräge Ansicht auf 95 Fotos und
 8.12. zu den ungesehenen Hallenserien; über alle vier (57 Passen, 122
 Ansichten, 247 Pfeile) findet eine Ansicht 81,6 % bei 0,20 Fehlfunden je
 Passe, das Mittel 87,0 % bei 0,14.
+
+## Nachtrag 2026-12-13: Hallenserie vom 11.12., erster Foto-um-Foto-Scan
+
+Am 11.12.2026 lief zum ersten Mal der Foto-um-Foto-Scan aus
+`docs/design/2026-12-09-burst-scan-design.md` (Branch `plan/burst-scan`) im
+Training: freie Kamera-App, zwei bis drei Fotos je Passe, die App wertet Kopien
+davon aus, die Heatmaps gemittelt, r6, nicht korrigiert. Die Kamerafotos sind
+damit zugleich die Scan-Fotos (57 Fotos, 20 Passen zu 3 Pfeilen, Korpus-Commit
+c2a73b5, 2,0 bis 30,4 Grad, 25 Ansichten schräg). r6 hat die Serie nicht
+gesehen.
+
+| Messung | gefunden | Fehlfunde |
+|---|---|---|
+| Foto-um-Foto-Scan in der App (20 Passen) | 55 / 60 | 2 |
+| Korpuslauf je Kamerafoto | 153 / 171 | 3 auf 57 Ansichten |
+| `MultiViewCorpusRun`, eine Ansicht | 53,18 / 60 (88,6 %) | 0,09 je Passe |
+| `MultiViewCorpusRun`, Heatmaps gemittelt | 55 / 60 (91,7 %) | 0,10 je Passe |
+
+Verfehlt: drei Pfeile im Schwarz (Ring 4; beim einen nachgeprüften liegt der
+Peak in der gemittelten Heatmap genau an der Schwelle 0,08) und einer von zwei Pfeilen, die
+etwa 8 mm nebeneinander im Gold stecken; dort zeigt keine einzelne Ansicht
+einen zweiten Peak, das Netz verschmilzt die beiden Spitzen. Beides ist
+Lernstoff für ein Nachtraining.
+
+Die zwei Fehlfunde stammen aus einer Passe: die Ansicht
+`2026-12-11_halle_frontal_26` ist um 7,7 Grad verdreht entzerrt. Der Roll-Anker
+misst genau das, aber mit Stärke 1,35 unter `MIN_STRENGTH` 2,0, und wendet es
+deshalb nicht an. In der gemittelten Heatmap werden aus einem Pfeil zwei Peaks
+etwa 8 mm auseinander, der Doppelpeak nimmt einen der drei Plätze, und der
+schwache 4er fällt heraus. Die Schwelle zu senken scheidet aus: schon knapp
+unter 2,0 verankert der Anker eine Ansicht vom 15.9. falsch (Spreizung 6 bis 10
+Grad). In 4 der 20 Passen vom 11.12. liegt eine nicht verankerte Ansicht 4,5
+bis 8 Grad gegen die verankerten; nur in der einen kostete das einen Pfeil.
+Eine Ausrichtung nicht verankerter Ansichten an den verankerten vor dem
+Mitteln ist als mögliche eigene Änderung notiert, nicht begonnen.
+
+Ein Grenzfall der Wertung, vom Schützen bemerkt: ein Pfeil auf der Linie 8/7,
+alle drei Ansichten setzen die Spitze übereinstimmend bei Radius 0,311 bis
+0,323; mit 5 mm Pfeildurchmesser zählt bis etwa 0,315 die 8. Die Abweichung
+von rund 2 mm liegt in der Messgenauigkeit.
+
+Alle 57 Ansichten registrieren die gemeinte Auflage; die Pins ändern sich nur
+in den Zählungen (RealCorpusTest 496/488/8, FootPoint 479, Roll 434
+Ansichten/397 verankert bei unveränderten Spreizungen 5,1 und 4,6 Grad); die
+schräge Gruppe wächst auf 120 Fotos und 614 Treffer, 459 gefunden bei 15
+Fehlfunden. `MultiViewCorpusRun` zählt den 11.12. zu den ungesehenen
+Hallenserien: über alle fünf eine Ansicht 83,0 % bei 0,18 Fehlfunden je Passe,
+gemittelt 87,9 % bei 0,13.

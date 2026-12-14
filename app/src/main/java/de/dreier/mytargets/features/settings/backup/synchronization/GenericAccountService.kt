@@ -15,6 +15,7 @@
 
 package de.dreier.mytargets.features.settings.backup.synchronization
 
+import de.dreier.mytargets.BuildConfig
 import android.accounts.AbstractAccountAuthenticator
 import android.accounts.Account
 import android.accounts.AccountAuthenticatorResponse
@@ -100,7 +101,7 @@ class GenericAccountService : Service() {
     companion object {
 
         private const val ACCOUNT_NAME = "MyTargets"
-        private const val ACCOUNT_TYPE = "mytargets.dreier.de"
+        private const val ACCOUNT_TYPE = BuildConfig.ACCOUNT_TYPE
 
         /**
          * Obtain a handle to the [Account] used for sync in this application.

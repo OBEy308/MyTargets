@@ -247,7 +247,7 @@ class MultiViewCorpusRun {
     )
 
     private companion object {
-        val HALL_SERIES = listOf("2026-11-27", "2026-12-01", "2026-12-02", "2026-12-08", "2026-12-11")
+        val HALL_SERIES = listOf("2026-11-27", "2026-12-01", "2026-12-02", "2026-12-08", "2026-12-11", "2026-12-13")
 
         /** The design's "at most as many false positives per end", with room for rounding. */
         const val MAX_EXTRA_FP_PER_END = 0.05
@@ -284,7 +284,12 @@ class MultiViewCorpusRun {
          * end, averaged 55 (91.7 %) at 0.10, as the app's burst scan found.
          * The five unseen hall series together, 77 ends / 179 views / 307 hits:
          * single 254.67 (83.0 %) at 0.18 per end, averaged 270 (87.9 %) at 0.13.
+         *
+         * Set again on 2026-12-15 for r7-all-2026-12 at 0.10 (corpus 0333d12, 13.12.
+         * joins HALL_SERIES; r7 was trained on every series here, so the hall
+         * series are no longer unseen): 192 ends, 465 views, 853 hits; single
+         * 717.75 at 21.00 FP, averaged 759 at 13 FP.
          */
-        val PINS = MultiPins(ends = 177, views = 418, listed = 808, matchedSingle = 609.58, fpSingle = 37.75, matchedMean = 658, fpMean = 27)
+        val PINS = MultiPins(ends = 192, views = 465, listed = 853, matchedSingle = 717.75, fpSingle = 21.00, matchedMean = 759, fpMean = 13)
     }
 }

@@ -160,8 +160,8 @@ class BurstScanFlowTest {
 
             val end = waitFor(60_000) { scannedEnd() }
             assertThat(endDAO.loadEndImages(end.id)).hasSize(1)
-            // Model r6 finds four of the photo's five arrows: EndPhotoScannerDeviceTest.REFERENCE has four shots.
-            assertThat(endDAO.loadShots(end.id).count { it.scoringRing != Shot.NOTHING_SELECTED }).isEqualTo(4)
+            // Model r7 finds three of the photo's arrows: EndPhotoScannerDeviceTest.REFERENCE has three shots.
+            assertThat(endDAO.loadShots(end.id).count { it.scoringRing != Shot.NOTHING_SELECTED }).isEqualTo(3)
         }
     }
 

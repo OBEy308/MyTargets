@@ -383,7 +383,11 @@ class LearnedArrowCorpusRun {
          * and 614 hits, 459 matched at 15 false positives, ring values 277 of
          * 281. Frontal: 1193 of 1601 at 79 false positives. The new series on
          * its own: 153 of 171 at 3 on 57 views.
+         *
+         * Set again on 2026-12-15 for the model r7-all-2026-12 (threshold 0.10,
+         * trained on every photograph here, corpus 0333d12): 127 photographs,
+         * 635 hits, 488 matched at 14 false positives, ring values 300 of 304.
          */
-        val PINS = ArrowPins(photographs = 120, listed = 614, matched = 459, falsePositives = 15, correctScores = 277, comparableScores = 281, medianErrorBound = 0.008073, p95ErrorBound = 0.017458)
+        val PINS = ArrowPins(photographs = 127, listed = 635, matched = 488, falsePositives = 14, correctScores = 300, comparableScores = 304, medianErrorBound = 0.007577, p95ErrorBound = 0.016068)
     }
 }

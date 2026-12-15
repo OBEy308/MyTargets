@@ -91,12 +91,13 @@ class ScanReferenceRun {
          * Pinned from the first run of this test (plan 8a, Task 6); spot-local x, y.
          * Set again on 2026-11-26 for the model r6-all-2026-11, which finds four
          * of the six arrows here where r4-all-2026-09 found five.
+         * Set again on 2026-12-15 for the model r7-all-2026-12 at threshold 0.10,
+         * which finds three: the arrow at (-0.096, 0.047) stays under the threshold.
          */
         val REFERENCE: List<Pair<Double, Double>> = listOf(
-            -0.0395 to -0.0838,
-            -0.0097 to 0.0982,
-            -0.0388 to 0.0128,
-            -0.0958 to 0.0465
+            -0.0390 to -0.0842,
+            -0.0049 to 0.0935,
+            -0.0385 to 0.0123
         )
     }
 }

@@ -134,7 +134,7 @@ reads its weights from a model folder of the corpus repository. Point to it
 from `gradle-local.properties`:
 
 ```properties
-DETECTION_MODEL_DIR=../MyTargets-corpus/models/arrows/r6-all-2026-11
+DETECTION_MODEL_DIR=../MyTargets-corpus/models/arrows/r7-all-2026-12
 ```
 
 Without the entry the tests that need the model skip themselves. With it, the

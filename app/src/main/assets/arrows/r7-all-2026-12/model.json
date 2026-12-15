@@ -1,0 +1,16 @@
+{
+  "inputSize": 768,
+  "stride": 2,
+  "kernel": 5,
+  "preShrinkMaxSide": 2000,
+  "threshold": 0.1,
+  "training": "../../MyTargets-learn/runs/all-2026-12-15",
+  "corpus": "94d321c",
+  "thresholdFrom": "user decision 2026-12-15: 0.10 instead of the median of r7 FP-limited fold thresholds (0.06, 0.08, 0.10, 0.04, 0.08) = 0.08, which missed the outdoor FP limit; see learn/README Lauf r7",
+  "crossValidation": {
+    "oblique": "r7 cross-validation at 0.10: 82.5 % of oblique outdoor arrows at 0.62 FP/view",
+    "fpLimited": "r7 cross-validation at 0.10: new hall 93.1 % at 0.17 FP/view, old hall 91.2 % at 0.28 FP/view, outdoor 81.4 % at 0.58 FP/view"
+  },
+  "precision": "fp16",
+  "exported": "2026-12-15"
+}

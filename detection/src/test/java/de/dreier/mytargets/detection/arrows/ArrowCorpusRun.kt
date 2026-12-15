@@ -370,8 +370,12 @@ class ArrowCorpusRun {
          * 22.11. at 15.7 degrees joins the group with six hits; the
          * registration does not find its face (FACE_NOT_FOUND), so nothing
          * else moves: 123 matched, 83 false positives, ring values 70 of 73.
+         *
+         * Set again on 2026-12-15 (corpus 0333d12, the hall series of 1./2.12.
+         * to 13.12.): the group grows to 127 photographs and 635 hits, 136
+         * matched at 128 false positives, ring values 77 of 81.
          */
-        val PINS = ArrowPins(photographs = 92, listed = 527, matched = 123, falsePositives = 83, correctScores = 70, comparableScores = 73, medianErrorBound = 0.012026, p95ErrorBound = 0.058177)
+        val PINS = ArrowPins(photographs = 127, listed = 635, matched = 136, falsePositives = 128, correctScores = 77, comparableScores = 81, medianErrorBound = 0.012295, p95ErrorBound = 0.057911)
 
         /** How close a candidate's line passes a hit for the candidate to count as a piece of its shaft. */
         const val SHAFT_LINE_DISTANCE = 0.02

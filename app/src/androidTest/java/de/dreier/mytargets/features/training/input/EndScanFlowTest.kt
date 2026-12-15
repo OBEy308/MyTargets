@@ -147,8 +147,8 @@ class EndScanFlowTest {
 
             val end = waitFor(60_000) { scannedEnd() }
             val shots = endDAO.loadShots(end.id)
-            // Model r6 finds four of the photo's five arrows: EndPhotoScannerDeviceTest.REFERENCE has four shots.
-            assertThat(shots.count { it.scoringRing != Shot.NOTHING_SELECTED }).isEqualTo(4)
+            // Model r7 finds three of the photo's arrows: EndPhotoScannerDeviceTest.REFERENCE has three shots.
+            assertThat(shots.count { it.scoringRing != Shot.NOTHING_SELECTED }).isEqualTo(3)
             assertThat(shots).hasSize(6)
             assertThat(end.exact).isTrue()
             val images = endDAO.loadEndImages(end.id)

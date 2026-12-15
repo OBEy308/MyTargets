@@ -301,7 +301,10 @@ class RollAnchorCorpusRun {
          * 7.7 degrees at strength 1.35 and is turned that far against its end;
          * lowering MIN_STRENGTH below 2.0 to take it would anchor a wrong view
          * of 15.9. (spread 6 to 10 degrees), so the threshold stays.
+         *
+         * Set again on 2026-12-15 (corpus 0333d12, the series of 13.12.): 480
+         * views with clicked tips, 433 anchored; spreads unchanged (4.6, known end 5.1).
          */
-        val PINS = RollPins(views = 434, anchored = 397)
+        val PINS = RollPins(views = 480, anchored = 433)
     }
 }
